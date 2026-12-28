@@ -44,29 +44,24 @@
   resize();
   window.addEventListener('resize', () => { resize(); initScene(); });
 
-  // ---------- Геометрия лепестков (тонкие ленты, равномерно по кругу) ----------
+  // ---------- Геометрия лепестков ----------
   const PETAL_DEFS = [
-    // Задний план — высокие верхние лепестки
     { c1: [-22, -42], c2: [-10, -88], p3: [24, -82],   w: [5.0, 13.5, 1.8], ruffle: 3.2, phase: 0.4, delay: 0.00, z: 1, fold: 1 },
     { c1: [  4, -48], c2: [ 18, -96], p3: [-10, -106], w: [4.8, 13.0, 1.8], ruffle: 3.0, phase: 1.8, delay: 0.04, z: 1, fold: -1 },
     { c1: [ 20, -42], c2: [ 48, -88], p3: [ 26, -100], w: [4.8, 13.2, 1.8], ruffle: 3.0, phase: 3.1, delay: 0.07, z: 1, fold: 1 },
 
-    // Верхние боковые «рога»
     { c1: [-44, -34], c2: [-88, -56], p3: [-74, -92],  w: [5.2, 13.8, 1.9], ruffle: 3.5, phase: 0.9, delay: 0.10, z: 2, fold: 1 },
     { c1: [ 44, -36], c2: [ 90, -60], p3: [ 82, -94],  w: [5.2, 13.8, 1.9], ruffle: 3.5, phase: 2.5, delay: 0.12, z: 2, fold: -1 },
 
-    // Широко распахнутые боковые лепестки
     { c1: [-56, -14], c2: [-112, -16], p3: [-104, -48], w: [5.4, 14.0, 1.9], ruffle: 3.8, phase: 4.2, delay: 0.16, z: 3, fold: 1 },
     { c1: [-56,   8], c2: [-108,  10], p3: [-126, -14], w: [5.4, 13.6, 1.8], ruffle: 3.6, phase: 1.3, delay: 0.20, z: 4, fold: -1 },
     { c1: [ 56, -12], c2: [ 114, -12], p3: [ 106, -44], w: [5.4, 14.0, 1.9], ruffle: 3.8, phase: 5.4, delay: 0.18, z: 3, fold: -1 },
     { c1: [ 54,  10], c2: [ 110,  14], p3: [ 128, -10], w: [5.4, 13.6, 1.8], ruffle: 3.6, phase: 2.9, delay: 0.22, z: 4, fold: 1 },
 
-    // Нижние поникающие лепестки с загнутыми кончиками
     { c1: [-36, 24], c2: [-76, 42], p3: [-62, 10],     w: [4.8, 12.5, 1.6], ruffle: 3.2, phase: 0.6, delay: 0.26, z: 5, fold: 1 },
     { c1: [ 34, 26], c2: [ 78, 44], p3: [ 68, 12],     w: [4.8, 12.5, 1.6], ruffle: 3.2, phase: 3.7, delay: 0.28, z: 5, fold: -1 },
     { c1: [ -8, 30], c2: [ 16, 48], p3: [-16, 20],     w: [4.4, 11.0, 1.5], ruffle: 2.8, phase: 1.9, delay: 0.30, z: 6, fold: 1 },
 
-    // Внутренний плотный узел вокруг центра
     { c1: [-24, -16], c2: [-50, -34], p3: [-22, -50],  w: [4.4, 11.5, 1.5], ruffle: 2.8, phase: 2.2, delay: 0.34, z: 6, fold: -1 },
     { c1: [ 24, -14], c2: [ 52, -32], p3: [ 24, -48],  w: [4.4, 11.5, 1.5], ruffle: 2.8, phase: 4.9, delay: 0.36, z: 6, fold: 1 },
     { c1: [ -4, -22], c2: [ 14, -46], p3: [ -8, -38],  w: [4.0, 10.5, 1.4], ruffle: 2.5, phase: 0.2, delay: 0.38, z: 7, fold: -1 },
@@ -74,15 +69,13 @@
     { c1: [ 26,  10], c2: [ 60,   0], p3: [ 40, -24],  w: [4.0, 10.5, 1.4], ruffle: 2.5, phase: 5.8, delay: 0.42, z: 7, fold: -1 }
   ];
 
-  // ---------- Тычинки (длинные тонкие дуги с золотыми пыльниками) ----------
+  // ---------- Тычинки ----------
   const STAMEN_DEFS = [
-    // Высокие верхние
     { c1: [-28, -62], c2: [-62, -104], p3: [-44, -124], delay: 0.16, thick: 1.45 },
     { c1: [-12, -64], c2: [-24, -118], p3: [ -6, -134], delay: 0.17, thick: 1.40 },
     { c1: [  8, -64], c2: [ 12, -120], p3: [ 26, -132], delay: 0.18, thick: 1.45 },
     { c1: [ 26, -60], c2: [ 54, -106], p3: [ 68, -120], delay: 0.19, thick: 1.40 },
 
-    // Левая веерная группа
     { c1: [-64, -48], c2: [-122, -74], p3: [-118, -98], delay: 0.20, thick: 1.50 },
     { c1: [-74, -34], c2: [-144, -52], p3: [-148, -72], delay: 0.21, thick: 1.55 },
     { c1: [-82, -20], c2: [-162, -30], p3: [-168, -48], delay: 0.22, thick: 1.60 },
@@ -92,7 +85,6 @@
     { c1: [-56,  34], c2: [-116,  58], p3: [-106,  38], delay: 0.26, thick: 1.45 },
     { c1: [-36,  42], c2: [ -78,  72], p3: [ -64,  52], delay: 0.27, thick: 1.40 },
 
-    // Правая веерная группа
     { c1: [ 62, -50], c2: [ 124, -76], p3: [ 122, -100], delay: 0.20, thick: 1.50 },
     { c1: [ 74, -36], c2: [ 146, -54], p3: [ 150, -74],  delay: 0.21, thick: 1.55 },
     { c1: [ 82, -22], c2: [ 164, -32], p3: [ 170, -50],  delay: 0.22, thick: 1.60 },
@@ -102,7 +94,6 @@
     { c1: [ 56,  34], c2: [ 118,  58], p3: [ 108,  38],  delay: 0.26, thick: 1.45 },
     { c1: [ 36,  42], c2: [  80,  72], p3: [  66,  52],  delay: 0.27, thick: 1.40 },
 
-    // Дополнительные перепутанные ближе к центру
     { c1: [-44, -26], c2: [ -88, -34], p3: [ -82, -66], delay: 0.28, thick: 1.35 },
     { c1: [ 44, -26], c2: [  88, -34], p3: [  82, -66], delay: 0.29, thick: 1.35 },
     { c1: [-28, -40], c2: [ -50, -80], p3: [ -24, -88], delay: 0.30, thick: 1.30 },
@@ -123,14 +114,12 @@
     };
   }
 
-  // ---------- Отрисовка тонкого ленточного лепестка ----------
-  function drawRibbonPetal(def, bloomP, time, alpha, scale, collectPoints) {
+  function drawRibbonPetal(def, bloomP, time, alpha, scale, collectPoints, burnProgress) {
     const p = clamp01((bloomP - def.delay * 0.35) / 0.65);
     if (p <= 0.002 || alpha <= 0.005) return;
     const e = easeOutCubic(p);
 
-    // Бутон: узкий пучок, направленный вверх
-    const budEnd = { x: def.c1[0] * 0.14, y: -28 - Math.abs(def.c1[1]) * 0.10 };
+    const budEnd = { x: def.c1[0] * 0.14, y: -26 - Math.abs(def.c1[1]) * 0.10 };
     const budC1  = { x: def.c1[0] * 0.10, y: def.c1[1] * 0.24 };
     const budC2  = { x: def.c1[0] * 0.08, y: def.c2[1] * 0.20 };
 
@@ -140,11 +129,26 @@
     const p3 = { x: lerp(budEnd.x, def.p3[0], e), y: lerp(budEnd.y, def.p3[1], e) };
 
     const SEGS = 24;
+
+    const pointBurns = [];
+    let maxSeg = SEGS;
+    let foundEdge = false;
+    for (let i = 0; i <= SEGS; i++) {
+      const t = i / SEGS;
+      const pb = clamp01((burnProgress * 1.6 - (1 - t) * 0.9) / 0.6);
+      pointBurns.push(pb);
+      if (!foundEdge && pb >= 0.99) {
+        maxSeg = Math.max(0, i - 1);
+        foundEdge = true;
+      }
+    }
+    if (maxSeg < 2) return;
+
     const leftPts = [];
     const rightPts = [];
     const widthFactor = 0.24 + 0.76 * e;
 
-    for (let i = 0; i <= SEGS; i++) {
+    for (let i = 0; i <= maxSeg; i++) {
       const t = i / SEGS;
       const pt = evalCubic(p0, c1, c2, p3, t);
       const ptN = evalCubic(p0, c1, c2, p3, Math.min(1, t + 0.02));
@@ -165,30 +169,41 @@
       }
       w *= widthFactor;
 
+      if (maxSeg < SEGS) {
+        const distFromEdge = maxSeg - i;
+        if (distFromEdge < 4) {
+          w *= 0.12 + 0.88 * (distFromEdge / 4);
+        }
+      }
+
       const wave = Math.sin(t * 11 + def.phase + time * 0.0018) * def.ruffle * Math.sin(t * Math.PI) * e;
 
-      leftPts.push({
-        x: pt.x + nx * (w + wave),
-        y: pt.y + ny * (w + wave)
-      });
-      rightPts.push({
-        x: pt.x - nx * (w - wave * 0.35),
-        y: pt.y - ny * (w - wave * 0.35)
-      });
+      leftPts.push({ x: pt.x + nx * (w + wave), y: pt.y + ny * (w + wave) });
+      rightPts.push({ x: pt.x - nx * (w - wave * 0.35), y: pt.y - ny * (w - wave * 0.35) });
+    }
 
-      if (collectPoints && i % 3 === 0) {
-        collectPoints.push({
-          x: (leftPts[i].x + rightPts[i].x) * 0.5,
-          y: (leftPts[i].y + rightPts[i].y) * 0.5
-        });
+    if (collectPoints) {
+      for (let i = 0; i <= maxSeg; i += 2) {
+        const pb = pointBurns[i];
+        if (pb > 0.05 && pb < 0.92) {
+          collectPoints.push({
+            x: (leftPts[i].x + rightPts[i].x) * 0.5,
+            y: (leftPts[i].y + rightPts[i].y) * 0.5
+          });
+        }
+      }
+      if (maxSeg >= 1 && maxSeg < SEGS) {
+        const px = (leftPts[maxSeg].x + rightPts[maxSeg].x) * 0.5;
+        const py = (leftPts[maxSeg].y + rightPts[maxSeg].y) * 0.5;
+        collectPoints.push({ x: px, y: py });
+        collectPoints.push({ x: px, y: py });
       }
     }
 
-    // Контур лепестка
     ctx.beginPath();
     ctx.moveTo(leftPts[0].x, leftPts[0].y);
-    for (let i = 1; i <= SEGS; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
-    for (let i = SEGS; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
+    for (let i = 1; i <= maxSeg; i++) ctx.lineTo(leftPts[i].x, leftPts[i].y);
+    for (let i = maxSeg; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
     ctx.closePath();
 
     const grad = ctx.createLinearGradient(p0.x, p0.y, p3.x, p3.y);
@@ -204,12 +219,12 @@
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Внутренняя тёмная складка
     ctx.save();
     ctx.shadowBlur = 0;
+
     ctx.beginPath();
     const foldOffset = 0.45 * def.fold;
-    for (let i = 0; i <= SEGS; i++) {
+    for (let i = 0; i <= maxSeg; i++) {
       const f = Math.sin((i / SEGS) * Math.PI);
       const x = lerp(leftPts[i].x, rightPts[i].x, 0.5 - foldOffset * 0.5 * f);
       const y = lerp(leftPts[i].y, rightPts[i].y, 0.5 - foldOffset * 0.5 * f);
@@ -219,10 +234,9 @@
     ctx.lineWidth = 1.9 * scale * widthFactor;
     ctx.stroke();
 
-    // Яркий неоновый кант по краю
     ctx.beginPath();
     const edgePts = def.fold > 0 ? leftPts : rightPts;
-    for (let i = 2; i <= SEGS; i++) {
+    for (let i = 2; i <= maxSeg; i++) {
       if (i === 2) ctx.moveTo(edgePts[i].x, edgePts[i].y);
       else ctx.lineTo(edgePts[i].x, edgePts[i].y);
     }
@@ -231,9 +245,9 @@
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Мягкий блик в середине
     ctx.beginPath();
-    for (let i = 4; i < SEGS * 0.76; i++) {
+    const innerLimit = Math.min(maxSeg, Math.floor(SEGS * 0.76));
+    for (let i = 4; i < innerLimit; i++) {
       const x = lerp(leftPts[i].x, rightPts[i].x, 0.35);
       const y = lerp(leftPts[i].y, rightPts[i].y, 0.35);
       if (i === 4) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -243,29 +257,53 @@
     ctx.stroke();
 
     ctx.restore();
+
+    if (burnProgress > 0.02 && maxSeg >= 1 && maxSeg < SEGS) {
+      const eL = leftPts[maxSeg];
+      const eR = rightPts[maxSeg];
+      const midX = (eL.x + eR.x) * 0.5;
+      const midY = (eL.y + eR.y) * 0.5;
+      const edgeLen = Math.hypot(eR.x - eL.x, eR.y - eL.y);
+      const r = Math.max(3, edgeLen * 0.9 + 3);
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const bg = ctx.createRadialGradient(midX, midY, 0, midX, midY, r);
+      bg.addColorStop(0, 'rgba(255, 255, 220, 0.95)');
+      bg.addColorStop(0.35, 'rgba(255, 200, 50, 0.9)');
+      bg.addColorStop(0.7, 'rgba(255, 90, 0, 0.5)');
+      bg.addColorStop(1, 'rgba(255, 30, 0, 0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(midX, midY, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
-  // ---------- Отрисовка тонкой тычинки ----------
-  function drawStamen(def, bloomP, alpha, scale, collectPoints) {
+  function drawStamen(def, bloomP, alpha, scale, collectPoints, burnProgress) {
     const p = clamp01((bloomP - def.delay * 0.35) / 0.65);
     if (p <= 0.002 || alpha <= 0.005) return;
     const e = easeOutCubic(p);
 
+    const burn = clamp01((burnProgress - 0.2) / 0.55);
+    const effAlpha = alpha * (1 - burn);
+    if (effAlpha <= 0.005) return;
+
     const p0 = { x: def.p3[0] < 0 ? -1.5 : 1.5, y: -2 };
-    const budC1 = { x: p0.x * 2, y: -18 };
-    const budC2 = { x: p0.x * 2, y: -32 };
-    const budP3 = { x: p0.x * 1.5, y: -42 };
+    const budC1 = { x: p0.x * 2, y: -16 };
+    const budC2 = { x: p0.x * 2, y: -28 };
+    const budP3 = { x: p0.x * 1.5, y: -36 };
 
     const c1 = { x: lerp(budC1.x, def.c1[0], e), y: lerp(budC1.y, def.c1[1], e) };
     const c2 = { x: lerp(budC2.x, def.c2[0], e), y: lerp(budC2.y, def.c2[1], e) };
     const p3 = { x: lerp(budP3.x, def.p3[0], e), y: lerp(budP3.y, def.p3[1], e) };
 
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = effAlpha;
     ctx.shadowColor = 'rgba(255, 15, 35, 0.9)';
     ctx.shadowBlur = 7 * (0.5 + 0.5 * e);
 
-    // Красная нить
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y);
@@ -274,7 +312,6 @@
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Тонкий светлый блик
     ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
@@ -283,21 +320,22 @@
     ctx.lineWidth = def.thick * 0.38 * scale;
     ctx.stroke();
 
-    if (collectPoints) {
-      collectPoints.push({ x: p3.x, y: p3.y });
-      collectPoints.push({ x: (c2.x + p3.x) * 0.5, y: (c2.y + p3.y) * 0.5 });
+    if (collectPoints && burn > 0.05 && burn < 0.92) {
+      for (let k = 0; k < 2; k++) {
+        const tt = 0.3 + Math.random() * 0.7;
+        const pt = evalCubic(p0, c1, c2, p3, tt);
+        collectPoints.push({ x: pt.x, y: pt.y });
+      }
     }
 
-    // Золотистый пыльник на конце (как на референсе)
     if (e > 0.22) {
       const aTip = clamp01((e - 0.22) / 0.45);
       ctx.save();
       ctx.translate(p3.x, p3.y);
-      ctx.globalAlpha = alpha * aTip;
+      ctx.globalAlpha = effAlpha * aTip;
       ctx.shadowColor = 'rgba(255, 200, 50, 0.95)';
       ctx.shadowBlur = 9;
 
-      // Янтарная вытянутая пыльника
       const dx = p3.x - c2.x, dy = p3.y - c2.y;
       const ang = Math.atan2(dy, dx);
       ctx.rotate(ang);
@@ -318,88 +356,57 @@
     ctx.restore();
   }
 
-  // ---------- Стебель ----------
-  function drawStem(rootX, rootY, topX, topY, grow, sway, alpha) {
-    if (grow <= 0.01 || alpha <= 0.01) return;
-    const curX = rootX + (topX - rootX) * grow;
-    const curY = rootY + (topY - rootY) * grow;
-    const midX = (rootX + curX) / 2 + sway * 10;
-    const midY = (rootY + curY) / 2;
-
-    ctx.save();
-    ctx.globalAlpha = alpha;
-
-    // Тёмный контур
-    ctx.beginPath();
-    ctx.moveTo(rootX, rootY);
-    ctx.quadraticCurveTo(midX, midY, curX, curY);
-    ctx.strokeStyle = '#142e08';
-    ctx.lineWidth = 6.0;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Основная зелень
-    ctx.beginPath();
-    ctx.moveTo(rootX - 0.6, rootY);
-    ctx.quadraticCurveTo(midX - 0.6, midY, curX - 0.4, curY);
-    ctx.strokeStyle = '#3d7d1c';
-    ctx.lineWidth = 3.6;
-    ctx.stroke();
-
-    // Яркий лаймовый блик слева
-    ctx.beginPath();
-    ctx.moveTo(rootX - 1.6, rootY);
-    ctx.quadraticCurveTo(midX - 1.6, midY, curX - 1.2, curY + 4);
-    ctx.strokeStyle = '#9be842';
-    ctx.lineWidth = 1.3;
-    ctx.stroke();
-
-    ctx.restore();
-  }
-
-  // ---------- Частицы углей и пепла ----------
+  // ---------- Частицы (искры) ----------
   const particles = [];
 
-  function spawnAshFromPoint(x, y, scale, burst = 1) {
-    for (let k = 0; k < burst; k++) {
-      const ang = Math.random() * Math.PI * 2;
-      const rad = Math.random() * 10 * scale;
-      particles.push({
-        x: x + Math.cos(ang) * rad,
-        y: y + Math.sin(ang) * rad,
-        vx: 0.9 + Math.random() * 2.4,
-        vy: -0.7 + Math.random() * 1.4,
-        life: 1,
-        decay: 0.0045 + Math.random() * 0.006,
-        size: 0.8 + Math.random() * 2.2,
-        ember: Math.random() < 0.72
-      });
-    }
+  function spawnFireParticle(worldX, worldY, scale) {
+    particles.push({
+      x: worldX + (Math.random() - 0.5) * 8 * scale,
+      y: worldY + (Math.random() - 0.5) * 4 * scale,
+      vx: (Math.random() - 0.5) * 1.9,
+      vy: -1.1 - Math.random() * 2.8,
+      life: 1,
+      decay: 0.0065 + Math.random() * 0.0085,
+      size: 0.8 + Math.random() * 2.4
+    });
   }
 
   function updateAndDrawParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx * dt * 0.072;
-      p.y += p.vy * dt * 0.072 + Math.sin((p.x + p.life * 95) * 0.025) * 0.25;
-      p.vx += 0.015 * dt * 0.05;
+
+      p.x += p.vx * dt * 0.075;
+      p.y += p.vy * dt * 0.075;
+      p.vy -= 0.0025 * dt * 0.075;
+      p.vx += Math.sin(p.y * 0.07 + p.life * 18) * 0.14 * dt * 0.075;
       p.life -= p.decay * dt * 0.055;
 
-      if (p.life <= 0 || p.x > W + 60 || p.y < -60 || p.y > H + 60) {
+      if (p.life <= 0 || p.x > W + 60 || p.y < -80 || p.y > H + 60) {
         particles.splice(i, 1);
         continue;
       }
 
       const t = p.life;
-      if (p.ember && t > 0.38) {
-        const heat = (t - 0.38) / 0.62;
-        ctx.fillStyle = `rgba(255, ${Math.floor(55 + heat * 135)}, 28, ${Math.min(1, t * 1.45)})`;
+      let r, g, b, a;
+      if (t > 0.75) {
+        const k = (t - 0.75) / 0.25;
+        r = 255; g = 205 + k * 50; b = 60 + k * 140;
+        a = 1;
+      } else if (t > 0.5) {
+        const k = (t - 0.5) / 0.25;
+        r = 255; g = 125 + k * 80; b = 20 + k * 40;
+        a = 1;
+      } else if (t > 0.25) {
+        const k = (t - 0.25) / 0.25;
+        r = 230 + k * 25; g = 50 + k * 75; b = 8 + k * 12;
+        a = Math.min(1, t * 1.6);
       } else {
-        const g = Math.floor(60 + t * 105);
-        ctx.fillStyle = `rgba(${g}, ${g - 6}, ${g - 4}, ${Math.min(1, t * 1.3)})`;
+        r = 160 + t * 360; g = 20 + t * 120; b = 5 + t * 15;
+        a = t * 1.1;
       }
+      ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, ${a.toFixed(3)})`;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (0.45 + 0.55 * t), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.size * (0.45 + 0.7 * t), 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -422,125 +429,142 @@
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
-    const minDim = Math.min(W, H);
-    const scale = Math.min(W / 460, H / 440);
-    const flowerX = W * 0.5;
-    const flowerY = H * 0.42;
-    const rootX = W * 0.5;
-    const rootY = H * 1.02;
+    const baseScale = Math.min(W / 430, H / 430);
+    const cx = W * 0.5;
+    const cy = H * 0.5;
 
-    // Тайминги:
-    // 0..950 мс        — растёт стебель
-    // 650..3000 мс     — распускается бутон
-    // 3000..4400 мс    — держится раскрытым
-    // 4400..6100 мс    — распадается в угли и пепел
-    const growT = clamp01(elapsed / 950);
-    const growE = easeOutCubic(growT);
+    const PITCH = 0.64;
+    const Y_STRETCH = 1.38;
 
-    const bloomT = clamp01((elapsed - 650) / 2350);
+    const appearT = clamp01(elapsed / 500);
+    const bloomT = clamp01((elapsed - 400) / 2200);
     const bloomE = easeOutCubic(bloomT);
 
-    const sway = Math.sin(t * 0.0014) * (0.2 + 0.8 * bloomE);
+    // Горение начинается в 2 раза раньше: было 3200 → стало 1600
+    const BURN_START = 1600;
+    const BURN_DURATION = 2600;
+    const burning = elapsed > BURN_START;
+    const burnProgress = burning ? clamp01((elapsed - BURN_START) / BURN_DURATION) : 0;
 
-    const curTopX = rootX + (flowerX - rootX) * growE;
-    const curTopY = rootY + (flowerY - rootY) * growE;
+    const bob = Math.sin(t * 0.0016) * 5.5 * bloomE;
 
-    let flowerAlpha = 1;
-    let stemAlpha = 1;
+    const breath = 1 + Math.sin(t * 0.0021) * 0.02 * bloomE;
+    const appearScale = 0.78 + 0.22 * easeOutCubic(appearT);
+    const sBase = baseScale * breath * appearScale;
 
-    if (elapsed > 4400) {
-      const disT = clamp01((elapsed - 4400) / 1650);
-      flowerAlpha = 1 - disT;
-      stemAlpha = Math.max(0, 1 - disT * 1.18);
-    }
+    const flowerAlpha = appearT;
 
-    drawStem(rootX, rootY, curTopX, curTopY, growE, sway, stemAlpha * 0.96);
-
-    ctx.save();
-    ctx.translate(curTopX, curTopY);
-    ctx.rotate(sway * 0.025);
-    ctx.scale(scale, scale);
-
-    const bloomWorld = bloomE * (0.22 + 0.78 * (elapsed > 550 ? 1 : 0));
-
-    // Красный ореол позади цветка
-    if (flowerAlpha > 0.005) {
-      const glowStrength = flowerAlpha * (0.35 + 0.65 * bloomE);
-      const gR = 155;
-      const glow = ctx.createRadialGradient(0, -26, 4, 0, -26, gR);
-      glow.addColorStop(0.00, `rgba(255, 20, 40, ${0.42 * glowStrength})`);
-      glow.addColorStop(0.28, `rgba(210, 0, 28, ${0.25 * glowStrength})`);
-      glow.addColorStop(0.65, `rgba(110, 0, 16, ${0.10 * glowStrength})`);
+    if (flowerAlpha > 0.005 && burnProgress < 0.95) {
+      const fadeOut = 1 - burnProgress * 0.85;
+      const glowStrength = flowerAlpha * (0.3 + 0.7 * bloomE) * fadeOut;
+      const gR = 165;
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, gR);
+      if (burning) {
+        glow.addColorStop(0.00, `rgba(255, 150, 30, ${0.42 * glowStrength})`);
+        glow.addColorStop(0.30, `rgba(255, 80, 0, ${0.26 * glowStrength})`);
+        glow.addColorStop(0.68, `rgba(140, 20, 0, ${0.1 * glowStrength})`);
+      } else {
+        glow.addColorStop(0.00, `rgba(255, 20, 40, ${0.38 * glowStrength})`);
+        glow.addColorStop(0.30, `rgba(200, 0, 26, ${0.22 * glowStrength})`);
+        glow.addColorStop(0.68, `rgba(100, 0, 14, ${0.09 * glowStrength})`);
+      }
       glow.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, -26, gR, 0, Math.PI * 2);
+      ctx.arc(cx, cy, gR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    const sampleCollector = (elapsed > 4400 && flowerAlpha > 0.01) ? [] : null;
+    if (burning && burnProgress < 1) {
+      const flicker = 0.75 + 0.25 * Math.sin(t * 0.021) + 0.1 * Math.sin(t * 0.053);
+      const fireGlowStrength = Math.sin(burnProgress * Math.PI) * flicker;
+      const gR = 210;
+      const fg = ctx.createRadialGradient(cx, cy, 6, cx, cy, gR);
+      fg.addColorStop(0.00, `rgba(255, 170, 40, ${0.45 * fireGlowStrength})`);
+      fg.addColorStop(0.30, `rgba(255, 90, 0, ${0.28 * fireGlowStrength})`);
+      fg.addColorStop(0.70, `rgba(160, 25, 0, ${0.1 * fireGlowStrength})`);
+      fg.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
 
-    // Задние тычинки
-    const backStamens = 4;
-    for (let i = 0; i < backStamens; i++) {
-      drawStamen(STAMEN_DEFS[i], bloomWorld, flowerAlpha, 1, sampleCollector);
-    }
-
-    // Лепестки z <= 4
-    for (const def of PETAL_DEFS) {
-      if (def.z <= 4) drawRibbonPetal(def, bloomWorld, t, flowerAlpha, 1, sampleCollector);
-    }
-
-    // Основные тычинки
-    for (let i = backStamens; i < STAMEN_DEFS.length; i++) {
-      drawStamen(STAMEN_DEFS[i], bloomWorld, flowerAlpha, 1, sampleCollector);
-    }
-
-    // Передние лепестки z > 4
-    for (const def of PETAL_DEFS) {
-      if (def.z > 4) drawRibbonPetal(def, bloomWorld, t, flowerAlpha, 1, sampleCollector);
-    }
-
-    // Жёлто-зелёное основание цветка
-    if (flowerAlpha > 0.01 && elapsed > 500) {
       ctx.save();
-      ctx.globalAlpha = flowerAlpha;
-      const baseGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
-      baseGlow.addColorStop(0.0, 'rgba(235, 255, 110, 0.95)');
-      baseGlow.addColorStop(0.45, 'rgba(130, 220, 45, 0.75)');
-      baseGlow.addColorStop(1.0, 'rgba(30, 75, 10, 0)');
-      ctx.fillStyle = baseGlow;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = fg;
       ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.arc(cx, cy, gR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Спавн пепла
-    if (sampleCollector && sampleCollector.length > 0) {
-      const picks = Math.min(sampleCollector.length, 16);
-      for (let i = 0; i < picks; i++) {
-        if (Math.random() < 0.68) {
-          const pt = sampleCollector[(Math.random() * sampleCollector.length) | 0];
-          spawnAshFromPoint(
-            curTopX + pt.x * scale,
-            curTopY + pt.y * scale,
-            scale,
-            1
-          );
+    if (flowerAlpha > 0.005 && burnProgress < 1) {
+      ctx.save();
+      ctx.translate(cx, cy + bob);
+      ctx.transform(1, 0, 0, PITCH, 0, 0);
+      ctx.scale(sBase, sBase * Y_STRETCH);
+
+      const sampleCollector = burning ? [] : null;
+
+      const backStamens = 4;
+      for (let i = 0; i < backStamens; i++) {
+        drawStamen(STAMEN_DEFS[i], bloomE, flowerAlpha, 1, sampleCollector, burnProgress);
+      }
+
+      for (const def of PETAL_DEFS) {
+        if (def.z <= 4) drawRibbonPetal(def, bloomE, t, flowerAlpha, 1, sampleCollector, burnProgress);
+      }
+
+      for (let i = backStamens; i < STAMEN_DEFS.length; i++) {
+        drawStamen(STAMEN_DEFS[i], bloomE, flowerAlpha, 1, sampleCollector, burnProgress);
+      }
+
+      for (const def of PETAL_DEFS) {
+        if (def.z > 4) drawRibbonPetal(def, bloomE, t, flowerAlpha, 1, sampleCollector, burnProgress);
+      }
+
+      if (burnProgress < 0.75) {
+        const coreFade = 1 - burnProgress / 0.75;
+        ctx.save();
+        ctx.globalAlpha = flowerAlpha * (0.4 + 0.6 * bloomE) * coreFade;
+        const coreGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 16);
+        if (burning) {
+          coreGlow.addColorStop(0.0, 'rgba(255, 245, 180, 0.98)');
+          coreGlow.addColorStop(0.5, 'rgba(255, 120, 30, 0.75)');
+          coreGlow.addColorStop(1.0, 'rgba(160, 30, 0, 0)');
+        } else {
+          coreGlow.addColorStop(0.0, 'rgba(255, 235, 120, 0.95)');
+          coreGlow.addColorStop(0.5, 'rgba(255, 80, 30, 0.6)');
+          coreGlow.addColorStop(1.0, 'rgba(120, 0, 0, 0)');
+        }
+        ctx.fillStyle = coreGlow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (sampleCollector && sampleCollector.length > 0 && burnProgress < 0.98) {
+        const picks = Math.min(sampleCollector.length, 26);
+        for (let i = 0; i < picks; i++) {
+          if (Math.random() < 0.85) {
+            const pt = sampleCollector[(Math.random() * sampleCollector.length) | 0];
+            const lx = pt.x * sBase;
+            const ly = pt.y * sBase * Y_STRETCH;
+            spawnFireParticle(cx + lx, cy + bob + ly * PITCH, baseScale);
+          }
+        }
+        if (Math.random() < 0.6) {
+          spawnFireParticle(cx + (Math.random() - 0.5) * 40, cy + bob, baseScale);
         }
       }
-    }
 
-    ctx.restore();
+      ctx.restore();
+    }
 
     updateAndDrawParticles(dt);
 
-    if (elapsed > 7200) initScene();
+    if (elapsed > 6600) initScene();
 
     requestAnimationFrame(loop);
   }
