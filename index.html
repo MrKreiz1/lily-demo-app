@@ -42,7 +42,8 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   resize();
-  window.addEventListener('resize', () => { resize(); buildBackground(); initScene(); });
+  // При resize НЕ перезапускаем анимацию — только пересобираем фон под новый размер
+  window.addEventListener('resize', () => { resize(); buildBackground(); });
 
   // ---------- Изображения ----------
   // Если HTML и картинки лежат рядом на GitHub Pages — оставьте относительные пути.
@@ -314,14 +315,9 @@
   // Момент, когда догорел последний цветок
   const LAST_BURN_END = BURN_SEQ_START + (FLOWER_INSTANCES.length - 1) * BURN_STEP + BURN_DURATION;
 
-  // Заголовок появляется после последнего цветка
-  const TITLE_START    = LAST_BURN_END + 400;
-  const TITLE_FADE_IN  = 700;
-  const TITLE_HOLD     = 3200;
-  const TITLE_FADE_OUT = 700;
-
-  // Сброс сцены — после того как заголовок погас
-  const CYCLE_RESET = TITLE_START + TITLE_FADE_IN + TITLE_HOLD + TITLE_FADE_OUT + 400;
+  // Заголовок появляется после последнего цветка и остаётся навсегда
+  const TITLE_START   = LAST_BURN_END + 400;
+  const TITLE_FADE_IN = 700;
 
   // ---------- Отрисовка лепестка ----------
   function drawRibbonPetal(def, bloomP, time, alpha, segs, shadow, collectPoints, burnProgress) {
@@ -801,17 +797,19 @@
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Фоновое бордовое зарево
-    const bg = ctx.createRadialGradient(
-      W * 0.5, H * 0.42, Math.min(W, H) * 0.03,
-      W * 0.5, H * 0.52, Math.max(W, H) * 0.78
-    );
-    bg.addColorStop(0.00, 'rgba(72, 0, 10, 0.55)');
-    bg.addColorStop(0.35, 'rgba(38, 0, 6, 0.34)');
-    bg.addColorStop(0.75, 'rgba(15, 0, 2, 0.12)');
-    bg.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, W, H);
+    // Фоновое бордовое зарево (только пока идёт анимация цветов)
+    if (elapsed < TITLE_START) {
+      const bg = ctx.createRadialGradient(
+        W * 0.5, H * 0.42, Math.min(W, H) * 0.03,
+        W * 0.5, H * 0.52, Math.max(W, H) * 0.78
+      );
+      bg.addColorStop(0.00, 'rgba(72, 0, 10, 0.55)');
+      bg.addColorStop(0.35, 'rgba(38, 0, 6, 0.34)');
+      bg.addColorStop(0.75, 'rgba(15, 0, 2, 0.12)');
+      bg.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+    }
 
     for (const inst of FLOWER_INSTANCES) {
       drawFlower(inst, t, elapsed);
@@ -819,16 +817,14 @@
 
     updateAndDrawParticles(dt);
 
-    // Заголовок после того, как сгорели все цветы
+    // Заголовок: появляется после того, как сгорели все цветы, и остаётся навсегда
     if (elapsed >= TITLE_START) {
       const inA = clamp01((elapsed - TITLE_START) / TITLE_FADE_IN);
-      const outA = clamp01((CYCLE_RESET - 400 - elapsed) / TITLE_FADE_OUT);
-      const titleAlpha = Math.min(inA, outA);
-      const titleScale = 0.92 + 0.08 * easeOutCubic(clamp01((elapsed - TITLE_START) / TITLE_FADE_IN));
-      drawTitleImage(titleAlpha, titleScale);
+      const titleScale = 0.92 + 0.08 * easeOutCubic(inA);
+      drawTitleImage(inA, titleScale);
     }
 
-    if (elapsed > CYCLE_RESET) initScene();
+    // Никакого перезапуска — сцена остаётся в конечном состоянии до перезагрузки страницы
 
     requestAnimationFrame(loop);
   }
