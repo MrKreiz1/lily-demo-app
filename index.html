@@ -42,7 +42,65 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   }
   resize();
-  window.addEventListener('resize', () => { resize(); initScene(); });
+  window.addEventListener('resize', () => { resize(); buildBackground(); initScene(); });
+
+  // ---------- Изображения ----------
+  // Если HTML и картинки лежат рядом на GitHub Pages — оставьте относительные пути.
+  // Если HTML отдаётся отдельно — замените на полные raw-ссылки:
+  //   'https://raw.githubusercontent.com/USER/REPO/main/background.png'
+  const BG_IMAGE_SRC    = 'background.png';
+  const TITLE_IMAGE_SRC = 'titile.png'; // внимание: имя файла именно titile.png
+
+  const BG_DIM = 0.42; // затемнение фона: 0 — без затемнения, 1 — полностью чёрный
+
+  // Фон (кэшируется в offscreen-canvas с кадрированием cover)
+  let bgCanvas = null;
+  const bgImage = new Image();
+  bgImage.onload = buildBackground;
+  bgImage.onerror = () => { bgCanvas = null; };
+  if (BG_IMAGE_SRC) bgImage.src = BG_IMAGE_SRC;
+
+  function buildBackground() {
+    if (!BG_IMAGE_SRC || !bgImage.naturalWidth) {
+      bgCanvas = null;
+      return;
+    }
+    bgCanvas = document.createElement('canvas');
+    bgCanvas.width = Math.max(1, Math.round(W * DPR));
+    bgCanvas.height = Math.max(1, Math.round(H * DPR));
+    const bctx = bgCanvas.getContext('2d');
+    const iw = bgImage.naturalWidth;
+    const ih = bgImage.naturalHeight;
+    const scale = Math.max((W * DPR) / iw, (H * DPR) / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    const dx = (W * DPR - dw) / 2;
+    const dy = (H * DPR - dh) / 2;
+    bctx.drawImage(bgImage, dx, dy, dw, dh);
+  }
+
+  // Заголовок
+  const titleImage = new Image();
+  titleImage.onerror = () => {};
+  if (TITLE_IMAGE_SRC) titleImage.src = TITLE_IMAGE_SRC;
+
+  function drawTitleImage(alpha, scale) {
+    if (!titleImage.naturalWidth || alpha <= 0.005) return;
+    const iw = titleImage.naturalWidth;
+    const ih = titleImage.naturalHeight;
+    const maxW = W * 0.72;
+    const maxH = H * 0.42;
+    const fit = Math.min(maxW / iw, maxH / ih);
+    const dw = iw * fit * scale;
+    const dh = ih * fit * scale;
+    const dx = (W - dw) / 2;
+    const dy = (H - dh) / 2;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(titleImage, dx, dy, dw, dh);
+    ctx.restore();
+  }
 
   // ---------- Базовые лепестки ----------
   const PETAL_DEFS = [
@@ -228,22 +286,18 @@
   }
 
   // ---------- Композиция поля ----------
-  // Порядок появления задаётся bloomDelay: 1 → 3 → 2 → 0 → 4 → 5.
+  // Порядок появления: 1 → 3 → 2 → 0 → 4 → 5.
   // Все цветы, кроме id 0, опущены на +0.03 экрана вниз.
-  // Порядок сгорания остался по depth (id 0 → 1 → 2 → 3 → 4 → 5).
+  // Порядок сгорания — по depth: 0 → 1 → 2 → 3 → 4 → 5.
   const FLOWER_INSTANCES = [
-    // дальние маленькие (id 0, 1)
     { id: 0, x: 0.23,  y: 0.935, scale: 0.31, depth: 0.05, alpha: 0.86, rot: -0.20, phase: 0.5, bloomDelay: 510, bloomDur: 1450, segs: 10, shadow: 0 },
     { id: 1, x: 0.45,  y: 0.885, scale: 0.36, depth: 0.15, alpha: 0.88, rot:  0.24, phase: 1.7, bloomDelay: 60,  bloomDur: 1500, segs: 12, shadow: 0 },
 
-    // левая группа (id 2, 3)
     { id: 2, x: -0.005, y: 0.715, scale: 0.43, depth: 0.30, alpha: 0.90, rot: -0.30, phase: 2.6, bloomDelay: 360, bloomDur: 1550, segs: 12, shadow: 0 },
     { id: 3, x: 0.185, y: 0.730, scale: 0.45, depth: 0.42, alpha: 0.92, rot:  0.18, phase: 3.9, bloomDelay: 210, bloomDur: 1650, segs: 14, shadow: 1.5 },
 
-    // крупный справа (id 4)
     { id: 4, x: 0.79,  y: 0.760, scale: 0.66, depth: 0.76, alpha: 0.97, rot: -0.17, phase: 5.1, bloomDelay: 660, bloomDur: 1800, segs: 18, shadow: 4.5 },
 
-    // главный герой (id 5)
     { id: 5, x: 0.650, y: 0.455, scale: 0.79, depth: 1.00, alpha: 1.00, rot:  0.11, phase: 0.9, bloomDelay: 810, bloomDur: 1950, segs: 22, shadow: 7 }
   ];
   FLOWER_INSTANCES.sort((a, b) => a.depth - b.depth);
@@ -252,11 +306,22 @@
     inst.variant = buildVariant(inst);
   });
 
-  // ---------- Тайминги горения ----------
+  // ---------- Тайминги горения и заголовка ----------
   const BURN_SEQ_START = 3000;
   const BURN_STEP = 633;
   const BURN_DURATION = 1900;
-  const CYCLE_RESET = 9500;
+
+  // Момент, когда догорел последний цветок
+  const LAST_BURN_END = BURN_SEQ_START + (FLOWER_INSTANCES.length - 1) * BURN_STEP + BURN_DURATION;
+
+  // Заголовок появляется после последнего цветка
+  const TITLE_START    = LAST_BURN_END + 400;
+  const TITLE_FADE_IN  = 700;
+  const TITLE_HOLD     = 3200;
+  const TITLE_FADE_OUT = 700;
+
+  // Сброс сцены — после того как заголовок погас
+  const CYCLE_RESET = TITLE_START + TITLE_FADE_IN + TITLE_HOLD + TITLE_FADE_OUT + 400;
 
   // ---------- Отрисовка лепестка ----------
   function drawRibbonPetal(def, bloomP, time, alpha, segs, shadow, collectPoints, burnProgress) {
@@ -729,6 +794,14 @@
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
+    // Фоновое фото
+    if (bgCanvas) {
+      ctx.drawImage(bgCanvas, 0, 0, W, H);
+      ctx.fillStyle = `rgba(0, 0, 0, ${BG_DIM})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // Фоновое бордовое зарево
     const bg = ctx.createRadialGradient(
       W * 0.5, H * 0.42, Math.min(W, H) * 0.03,
       W * 0.5, H * 0.52, Math.max(W, H) * 0.78
@@ -745,6 +818,15 @@
     }
 
     updateAndDrawParticles(dt);
+
+    // Заголовок после того, как сгорели все цветы
+    if (elapsed >= TITLE_START) {
+      const inA = clamp01((elapsed - TITLE_START) / TITLE_FADE_IN);
+      const outA = clamp01((CYCLE_RESET - 400 - elapsed) / TITLE_FADE_OUT);
+      const titleAlpha = Math.min(inA, outA);
+      const titleScale = 0.92 + 0.08 * easeOutCubic(clamp01((elapsed - TITLE_START) / TITLE_FADE_IN));
+      drawTitleImage(titleAlpha, titleScale);
+    }
 
     if (elapsed > CYCLE_RESET) initScene();
 
