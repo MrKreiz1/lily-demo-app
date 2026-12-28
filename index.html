@@ -1,146 +1,273 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Паучьи лилии</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #100d1b;
-      overflow: hidden;
-    }
-    canvas {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Кровавые лилии</title>
+<style>
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:#0a0000; overflow:hidden;
+    touch-action:none; -webkit-user-select:none; user-select:none;
+    font-family:system-ui,sans-serif; color:#a00;
+  }
+  canvas{display:block; width:100vw; height:100vh}
+</style>
 </head>
 <body>
-<canvas id="scene"></canvas>
+<canvas id="c"></canvas>
 
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
-const tg = window.Telegram?.WebApp;
-tg?.ready();
-tg?.expand();
+  // ---------- Разворачиваем mini app на весь экран ----------
+  if (window.Telegram && Telegram.WebApp) {
+    Telegram.WebApp.ready();
+    Telegram.WebApp.expand();
+  }
 
-const canvas = document.querySelector("#scene");
-const ctx = canvas.getContext("2d");
-let w, h, start;
+  // ---------- Инициализация canvas ----------
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
 
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = innerWidth * dpr;
-  canvas.height = innerHeight * dpr;
-  canvas.style.width = innerWidth + "px";
-  canvas.style.height = innerHeight + "px";
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width  = W * DPR;
+    canvas.height = H * DPR;
+    canvas.style.width  = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  resize();
+  window.addEventListener('resize', resize);
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  w = innerWidth;
-  h = innerHeight;
-}
+  // ---------- Рисуем одну лилию ----------
+  // bloom: 0 — закрытый бутон, 1 — полностью раскрыт
+  // alpha: прозрачность (для fade-in / fade-out)
+  function drawLily(cx, cy, r, bloom, alpha, rotation) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation || 0);
+    ctx.globalAlpha = alpha;
 
-addEventListener("resize", resize);
-resize();
+    const PETALS = 6;
+    for (let i = 0; i < PETALS; i++) {
+      // Угол в раскрытом состоянии (начиная с «вверх» по часовой)
+      const baseAng = (i / PETALS) * Math.PI * 2 - Math.PI / 2;
+      // Угол в закрытом состоянии — все лепестки смотрят вверх (-π/2)
+      let diff = baseAng - (-Math.PI / 2);
+      // Заворачиваем в [-π, π], чтобы лепестки открывались симметрично
+      while (diff >  Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
 
-const flowers = Array.from({ length: 6 }, (_, i) => ({
-  x: w * (0.16 + i * 0.13),
-  y: h * (0.42 + Math.sin(i * 1.7) * 0.12),
-  delay: i * 0.65,
-  petals: 7 + (i % 3),
-  particles: []
-}));
-
-function drawFlower(f, time) {
-  const age = time - f.delay;
-  if (age < 0) return;
-
-  const bloom = Math.min(age / 1.5, 1);
-  const fade = Math.max(0, 1 - Math.max(0, age - 5) / 1.2);
-  const scale = bloom * fade;
-
-  // Стебель
-  ctx.strokeStyle = `rgba(101,190,135,${fade * 0.8})`;
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(f.x, h + 10);
-  ctx.quadraticCurveTo(f.x - 15, f.y + 60, f.x, f.y);
-  ctx.stroke();
-
-  // Лепестки
-  if (age < 6.2) {
-    for (let i = 0; i < f.petals; i++) {
-      const angle = i * Math.PI * 2 / f.petals + time * 0.12;
+      const rot = diff * bloom;
 
       ctx.save();
-      ctx.translate(f.x, f.y);
-      ctx.rotate(angle);
-      ctx.scale(scale, scale);
+      ctx.rotate(rot); // лепесток рисуется «вверх» (к -Y)
 
-      ctx.fillStyle = i % 2 ? "#ff739d" : "#ffc0d1";
+      const spread = 0.14 + bloom * 0.36;            // ширина лепестка
+      const len    = r * (0.42 + 0.58 * bloom);      // длина лепестка
+
+      // Градиент: тёмное основание → ярко-красный кончик
+      const g = ctx.createLinearGradient(0, 0, 0, -len);
+      g.addColorStop(0.00, 'rgba(40,0,0,1)');
+      g.addColorStop(0.45, 'rgba(170,8,18,1)');
+      g.addColorStop(1.00, 'rgba(255,55,75,1)');
+      ctx.fillStyle = g;
+
+      // Форма лепестка
       ctx.beginPath();
-      ctx.ellipse(0, -27, 7, 29, 0, 0, Math.PI * 2);
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-len*spread, -len*0.25, -len*spread*1.15, -len*0.72, 0, -len);
+      ctx.bezierCurveTo( len*spread*1.15, -len*0.72,  len*spread, -len*0.25, 0, 0);
+      ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = "#ffe3eb";
-      ctx.lineWidth = 1.5;
+      // Прожилка
+      ctx.strokeStyle = 'rgba(255,140,150,0.28)';
+      ctx.lineWidth = Math.max(0.5, r * 0.01);
       ctx.beginPath();
-      ctx.moveTo(0, -5);
-      ctx.quadraticCurveTo(3, -27, 0, -52);
+      ctx.moveTo(0, -len * 0.08);
+      ctx.lineTo(0, -len * 0.92);
       ctx.stroke();
+
+      // Тёмные пятнышки у основания
+      ctx.fillStyle = 'rgba(20,0,0,0.55)';
+      for (let s = 0; s < 4; s++) {
+        const sy = -len * (0.30 + s * 0.15);
+        const sx = Math.sin(s * 1.7 + i) * len * 0.045;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(0.5, r * 0.018), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       ctx.restore();
     }
 
-    ctx.fillStyle = "#ffe5a3";
+    // Сердцевина
+    ctx.fillStyle = 'rgba(255,215,215,0.95)';
     ctx.beginPath();
-    ctx.arc(f.x, f.y, 4 * scale, 0, Math.PI * 2);
+    ctx.arc(0, 0, Math.max(0.8, r * 0.05 * (0.4 + bloom * 0.6)), 0, Math.PI * 2);
     ctx.fill();
+
+    // Тычинки (золотистые точки вокруг центра)
+    ctx.fillStyle = 'rgba(255,185,55,0.9)';
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + (rotation || 0) * 0.15;
+      const d = r * 0.12 * bloom;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * d, Math.sin(a) * d, Math.max(0.5, r * 0.017), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
   }
 
-  // Пыль разлетается вправо
-  if (age > 5 && f.particles.length === 0) {
-    for (let i = 0; i < 45; i++) {
-      f.particles.push({
-        x: f.x,
-        y: f.y,
-        vx: 0.5 + Math.random() * 2.2,
-        vy: (Math.random() - 0.5) * 2.4,
-        size: 1 + Math.random() * 2,
-        life: 1
+  // ---------- Частицы (пепел) ----------
+  const particles = [];
+
+  function spawnAsh(x, y, spread, count) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = Math.random() * spread;
+      particles.push({
+        x: x + Math.cos(a) * d,
+        y: y + Math.sin(a) * d,
+        vx: 0.25 + Math.random() * 0.55,          // улетает вправо
+        vy: (Math.random() - 0.5) * 0.6 - 0.15,   // слегка вверх
+        life: 1,
+        decay: 0.0035 + Math.random() * 0.006,
+        size: 0.6 + Math.random() * 2.0,
       });
     }
   }
 
-  for (const p of f.particles) {
-    p.x += p.vx;
-    p.y += p.vy;
-    p.life -= 0.006;
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x  += p.vx * dt;
+      p.y  += p.vy * dt;
+      p.vy -= 0.0008 * dt;   // подъём вверх
+      p.vx += 0.0004 * dt;   // ускорение вправо
+      p.life -= p.decay * dt;
+      if (p.life <= 0 || p.x > W + 60 || p.y < -60) particles.splice(i, 1);
+    }
+  }
 
-    if (p.life > 0) {
-      ctx.fillStyle = `rgba(255,190,215,${p.life})`;
+  function drawParticles() {
+    for (const p of particles) {
+      const t = p.life; // 1 → 0
+      // «горящий уголёк» → «серый пепел»
+      const r = Math.floor(210 * (1 - t) + 45 * t);
+      const g = Math.floor( 45 * (1 - t) + 30 * t);
+      const b = Math.floor( 45 * (1 - t) + 30 * t);
+      ctx.globalAlpha = Math.min(1, t * 1.5);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
   }
-}
 
-start = performance.now();
+  // ---------- Сцена ----------
+  const LILY_COUNT = 5;
+  const lilies = [];
+  let sceneStart = 0;
 
-function animate(now) {
-  const time = (now - start) / 1000;
+  function initScene() {
+    lilies.length = 0;
+    particles.length = 0;
+    sceneStart = performance.now();
 
-  ctx.clearRect(0, 0, w, h);
-  flowers.forEach(f => drawFlower(f, time));
+    const cx = W / 2, cy = H / 2;
+    const maxR = Math.min(W, H) * 0.32;
 
-  requestAnimationFrame(animate);
-}
+    for (let i = 0; i < LILY_COUNT; i++) {
+      const ang  = (i / LILY_COUNT) * Math.PI * 2 - Math.PI / 2 + (Math.random() - 0.5) * 0.3;
+      const dist = maxR * (0.30 + Math.random() * 0.40);
+      lilies.push({
+        x: cx + Math.cos(ang) * dist,
+        y: cy + Math.sin(ang) * dist,
+        r: maxR * (0.32 + Math.random() * 0.22),
+        bloom: 0,
+        alpha: 0,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.00006,
+        delay: i * 350 + Math.random() * 250,  // поочерёдное появление
+        dissolved: false,
+      });
+    }
+  }
 
-requestAnimationFrame(animate);
+  let lastT = performance.now();
+
+  function loop(t) {
+    const dt = Math.min(50, t - lastT);
+    lastT = t;
+    const elapsed = t - sceneStart;
+
+    // --- фон с красной виньеткой ---
+    ctx.fillStyle = '#0a0000';
+    ctx.fillRect(0, 0, W, H);
+
+    const bg = ctx.createRadialGradient(
+      W/2, H/2, 0,
+      W/2, H/2, Math.max(W, H) * 0.65
+    );
+    bg.addColorStop(0, 'rgba(70,0,12,0.55)');
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // --- лилии ---
+    for (const l of lilies) {
+      const le = elapsed - l.delay;
+      if (le < 0) continue;
+
+      // 0 .. 1200 мс  — появление и распускание
+      // 1200 .. 2600 — держим раскрытой
+      // 2600 .. 3600 — рассыпается в пепел
+      const appearT = Math.min(1, le / 1200);
+      const appearE = 1 - Math.pow(1 - appearT, 3); // ease-out cubic
+      l.alpha = appearE;
+      l.bloom = appearE;
+      l.rot  += l.rotSpeed * dt;
+
+      if (le > 2600 && !l.dissolved) {
+        const disT = Math.min(1, (le - 2600) / 1000);
+        l.alpha = 1 - disT;
+
+        // спавним пепел из области цветка
+        if (Math.random() < 0.45) {
+          spawnAsh(
+            l.x + (Math.random() - 0.5) * l.r * 1.2,
+            l.y + (Math.random() - 0.5) * l.r * 1.2,
+            l.r * 0.6,
+            3
+          );
+        }
+        if (disT >= 1) l.dissolved = true;
+      }
+
+      if (l.alpha > 0.01) {
+        drawLily(l.x, l.y, l.r, l.bloom, l.alpha, l.rot);
+      }
+    }
+
+    updateParticles(dt);
+    drawParticles();
+
+    // --- перезапуск цикла ---
+    if (elapsed > 7500) initScene();
+
+    requestAnimationFrame(loop);
+  }
+
+  initScene();
+  requestAnimationFrame(loop);
 </script>
 </body>
 </html>
