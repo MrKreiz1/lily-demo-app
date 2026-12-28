@@ -19,8 +19,12 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
   if (window.Telegram && Telegram.WebApp) {
-    Telegram.WebApp.ready();
-    Telegram.WebApp.expand();
+    try {
+      Telegram.WebApp.ready();
+      Telegram.WebApp.expand();
+      if (Telegram.WebApp.setBackgroundColor) Telegram.WebApp.setBackgroundColor('#000000');
+      if (Telegram.WebApp.setHeaderColor) Telegram.WebApp.setHeaderColor('#000000');
+    } catch (e) {}
   }
 
   const canvas = document.getElementById('c');
@@ -40,96 +44,69 @@
   resize();
   window.addEventListener('resize', () => { resize(); initScene(); });
 
-  // ---------- Геометрия лепестков (в стиле референса Lycoris radiata) ----------
-  // Точки заданы для bloom = 1 в локальных координатах цветка (0,0 — основание).
-  // Формат: p0 (всегда около 0,0) -> c1, c2, p3 (кончик).
+  // ---------- Геометрия лепестков (тонкие ленты, равномерно по кругу) ----------
   const PETAL_DEFS = [
-    // Задние высокие лепестки (верхние «языки»)
-    {
-      c1: [-24, -42], c2: [-10, -86], p3: [22, -76],
-      w: [10, 26, 4], ruffle: 5.5, phase: 0.4, delay: 0.00, z: 1, fold: 1
-    },
-    {
-      c1: [18, -48], c2: [42, -88], p3: [26, -104],
-      w: [9, 23, 3], ruffle: 5.0, phase: 2.1, delay: 0.05, z: 1, fold: -1
-    },
-    {
-      c1: [-8, -45], c2: [-22, -92], p3: [-44, -72],
-      w: [9, 22, 3], ruffle: 4.8, phase: 4.0, delay: 0.08, z: 2, fold: 1
-    },
-    {
-      c1: [6, -48], c2: [2, -96], p3: [-14, -106],
-      w: [9, 22, 3], ruffle: 5.2, phase: 1.2, delay: 0.12, z: 2, fold: -1
-    },
+    // Задний план — высокие верхние лепестки
+    { c1: [-22, -42], c2: [-10, -88], p3: [24, -82],   w: [5.0, 13.5, 1.8], ruffle: 3.2, phase: 0.4, delay: 0.00, z: 1, fold: 1 },
+    { c1: [  4, -48], c2: [ 18, -96], p3: [-10, -106], w: [4.8, 13.0, 1.8], ruffle: 3.0, phase: 1.8, delay: 0.04, z: 1, fold: -1 },
+    { c1: [ 20, -42], c2: [ 48, -88], p3: [ 26, -100], w: [4.8, 13.2, 1.8], ruffle: 3.0, phase: 3.1, delay: 0.07, z: 1, fold: 1 },
 
-    // Боковые развевающиеся лепестки (левая и правая «лапы»)
-    {
-      c1: [-52, -28], c2: [-98, -18], p3: [-118, -44],
-      w: [11, 25, 4], ruffle: 6.0, phase: 0.8, delay: 0.16, z: 3, fold: 1
-    },
-    {
-      c1: [-55, -8], c2: [-108, 2], p3: [-132, -22],
-      w: [11, 24, 3], ruffle: 5.8, phase: 3.3, delay: 0.20, z: 4, fold: -1
-    },
-    {
-      c1: [50, -30], c2: [102, -24], p3: [122, -52],
-      w: [11, 25, 4], ruffle: 6.2, phase: 5.1, delay: 0.18, z: 3, fold: -1
-    },
-    {
-      c1: [56, -6], c2: [112, 4], p3: [136, -24],
-      w: [11, 24, 3], ruffle: 5.6, phase: 1.9, delay: 0.24, z: 4, fold: 1
-    },
+    // Верхние боковые «рога»
+    { c1: [-44, -34], c2: [-88, -56], p3: [-74, -92],  w: [5.2, 13.8, 1.9], ruffle: 3.5, phase: 0.9, delay: 0.10, z: 2, fold: 1 },
+    { c1: [ 44, -36], c2: [ 90, -60], p3: [ 82, -94],  w: [5.2, 13.8, 1.9], ruffle: 3.5, phase: 2.5, delay: 0.12, z: 2, fold: -1 },
 
-    // Передние / нижние поникающие и закрученные лепестки
-    {
-      c1: [-36, 18], c2: [-72, 36], p3: [-78, 4],
-      w: [10, 21, 3], ruffle: 5.0, phase: 2.7, delay: 0.28, z: 5, fold: 1
-    },
-    {
-      c1: [38, 18], c2: [76, 34], p3: [84, 2],
-      w: [10, 21, 3], ruffle: 5.0, phase: 0.2, delay: 0.30, z: 5, fold: -1
-    },
+    // Широко распахнутые боковые лепестки
+    { c1: [-56, -14], c2: [-112, -16], p3: [-104, -48], w: [5.4, 14.0, 1.9], ruffle: 3.8, phase: 4.2, delay: 0.16, z: 3, fold: 1 },
+    { c1: [-56,   8], c2: [-108,  10], p3: [-126, -14], w: [5.4, 13.6, 1.8], ruffle: 3.6, phase: 1.3, delay: 0.20, z: 4, fold: -1 },
+    { c1: [ 56, -12], c2: [ 114, -12], p3: [ 106, -44], w: [5.4, 14.0, 1.9], ruffle: 3.8, phase: 5.4, delay: 0.18, z: 3, fold: -1 },
+    { c1: [ 54,  10], c2: [ 110,  14], p3: [ 128, -10], w: [5.4, 13.6, 1.8], ruffle: 3.6, phase: 2.9, delay: 0.22, z: 4, fold: 1 },
 
-    // Плотный внутренний «узел» из мелких скрученных лепестков
-    {
-      c1: [-14, -18], c2: [-32, -38], p3: [-12, -50],
-      w: [8, 16, 2], ruffle: 4.0, phase: 1.0, delay: 0.34, z: 6, fold: -1
-    },
-    {
-      c1: [14, -18], c2: [34, -36], p3: [14, -48],
-      w: [8, 16, 2], ruffle: 4.0, phase: 3.9, delay: 0.36, z: 6, fold: 1
-    },
-    {
-      c1: [-16, 4], c2: [-42, -8], p3: [-30, -28],
-      w: [8, 15, 2], ruffle: 3.8, phase: 5.5, delay: 0.38, z: 7, fold: 1
-    },
-    {
-      c1: [16, 4], c2: [44, -8], p3: [32, -26],
-      w: [8, 15, 2], ruffle: 3.8, phase: 2.2, delay: 0.40, z: 7, fold: -1
-    }
+    // Нижние поникающие лепестки с загнутыми кончиками
+    { c1: [-36, 24], c2: [-76, 42], p3: [-62, 10],     w: [4.8, 12.5, 1.6], ruffle: 3.2, phase: 0.6, delay: 0.26, z: 5, fold: 1 },
+    { c1: [ 34, 26], c2: [ 78, 44], p3: [ 68, 12],     w: [4.8, 12.5, 1.6], ruffle: 3.2, phase: 3.7, delay: 0.28, z: 5, fold: -1 },
+    { c1: [ -8, 30], c2: [ 16, 48], p3: [-16, 20],     w: [4.4, 11.0, 1.5], ruffle: 2.8, phase: 1.9, delay: 0.30, z: 6, fold: 1 },
+
+    // Внутренний плотный узел вокруг центра
+    { c1: [-24, -16], c2: [-50, -34], p3: [-22, -50],  w: [4.4, 11.5, 1.5], ruffle: 2.8, phase: 2.2, delay: 0.34, z: 6, fold: -1 },
+    { c1: [ 24, -14], c2: [ 52, -32], p3: [ 24, -48],  w: [4.4, 11.5, 1.5], ruffle: 2.8, phase: 4.9, delay: 0.36, z: 6, fold: 1 },
+    { c1: [ -4, -22], c2: [ 14, -46], p3: [ -8, -38],  w: [4.0, 10.5, 1.4], ruffle: 2.5, phase: 0.2, delay: 0.38, z: 7, fold: -1 },
+    { c1: [-26,   8], c2: [-58,  -2], p3: [-38, -26],  w: [4.0, 10.5, 1.4], ruffle: 2.5, phase: 3.4, delay: 0.40, z: 7, fold: 1 },
+    { c1: [ 26,  10], c2: [ 60,   0], p3: [ 40, -24],  w: [4.0, 10.5, 1.4], ruffle: 2.5, phase: 5.8, delay: 0.42, z: 7, fold: -1 }
   ];
 
-  // ---------- Тычинки (длинные дуги с загнутыми кончиками) ----------
+  // ---------- Тычинки (длинные тонкие дуги с золотыми пыльниками) ----------
   const STAMEN_DEFS = [
-    // Левая сторона
-    { c1: [-62, -46], c2: [-118, -62], p3: [-122, -28], delay: 0.22, thick: 1.7 },
-    { c1: [-75, -34], c2: [-142, -42], p3: [-146, -4],  delay: 0.24, thick: 1.8 },
-    { c1: [-82, -18], c2: [-154, -18], p3: [-156, 18],  delay: 0.26, thick: 1.9 },
-    { c1: [-74, -2],  c2: [-140, 12],  p3: [-134, 44],  delay: 0.28, thick: 1.8 },
-    { c1: [-52, 14],  c2: [-102, 36],  p3: [-92, 58],   delay: 0.30, thick: 1.6 },
+    // Высокие верхние
+    { c1: [-28, -62], c2: [-62, -104], p3: [-44, -124], delay: 0.16, thick: 1.45 },
+    { c1: [-12, -64], c2: [-24, -118], p3: [ -6, -134], delay: 0.17, thick: 1.40 },
+    { c1: [  8, -64], c2: [ 12, -120], p3: [ 26, -132], delay: 0.18, thick: 1.45 },
+    { c1: [ 26, -60], c2: [ 54, -106], p3: [ 68, -120], delay: 0.19, thick: 1.40 },
 
-    // Верх / задний план
-    { c1: [-34, -56], c2: [-76, -88],  p3: [-48, -98],  delay: 0.20, thick: 1.6 },
-    { c1: [-16, -60], c2: [-34, -106], p3: [-10, -112], delay: 0.19, thick: 1.6 },
-    { c1: [4, -62],   c2: [4, -112],   p3: [24, -110],  delay: 0.21, thick: 1.6 },
-    { c1: [22, -56],  c2: [48, -98],   p3: [66, -86],   delay: 0.23, thick: 1.6 },
+    // Левая веерная группа
+    { c1: [-64, -48], c2: [-122, -74], p3: [-118, -98], delay: 0.20, thick: 1.50 },
+    { c1: [-74, -34], c2: [-144, -52], p3: [-148, -72], delay: 0.21, thick: 1.55 },
+    { c1: [-82, -20], c2: [-162, -30], p3: [-168, -48], delay: 0.22, thick: 1.60 },
+    { c1: [-86,  -6], c2: [-172,  -8], p3: [-176, -24], delay: 0.23, thick: 1.60 },
+    { c1: [-82,  10], c2: [-166,  16], p3: [-168,  -2], delay: 0.24, thick: 1.55 },
+    { c1: [-72,  24], c2: [-148,  38], p3: [-144,  18], delay: 0.25, thick: 1.50 },
+    { c1: [-56,  34], c2: [-116,  58], p3: [-106,  38], delay: 0.26, thick: 1.45 },
+    { c1: [-36,  42], c2: [ -78,  72], p3: [ -64,  52], delay: 0.27, thick: 1.40 },
 
-    // Правая сторона
-    { c1: [62, -44],  c2: [124, -66],  p3: [120, -30],  delay: 0.25, thick: 1.7 },
-    { c1: [76, -30],  c2: [146, -38],  p3: [148, 0],    delay: 0.27, thick: 1.8 },
-    { c1: [84, -12],  c2: [156, -8],   p3: [154, 26],   delay: 0.29, thick: 1.9 },
-    { c1: [74, 4],    c2: [138, 22],   p3: [126, 50],   delay: 0.31, thick: 1.8 },
-    { c1: [50, 16],   c2: [96, 40],    p3: [84, 60],    delay: 0.33, thick: 1.6 }
+    // Правая веерная группа
+    { c1: [ 62, -50], c2: [ 124, -76], p3: [ 122, -100], delay: 0.20, thick: 1.50 },
+    { c1: [ 74, -36], c2: [ 146, -54], p3: [ 150, -74],  delay: 0.21, thick: 1.55 },
+    { c1: [ 82, -22], c2: [ 164, -32], p3: [ 170, -50],  delay: 0.22, thick: 1.60 },
+    { c1: [ 86,  -8], c2: [ 174, -10], p3: [ 178, -26],  delay: 0.23, thick: 1.60 },
+    { c1: [ 82,   8], c2: [ 168,  14], p3: [ 170,  -4],  delay: 0.24, thick: 1.55 },
+    { c1: [ 72,  22], c2: [ 150,  36], p3: [ 146,  16],  delay: 0.25, thick: 1.50 },
+    { c1: [ 56,  34], c2: [ 118,  58], p3: [ 108,  38],  delay: 0.26, thick: 1.45 },
+    { c1: [ 36,  42], c2: [  80,  72], p3: [  66,  52],  delay: 0.27, thick: 1.40 },
+
+    // Дополнительные перепутанные ближе к центру
+    { c1: [-44, -26], c2: [ -88, -34], p3: [ -82, -66], delay: 0.28, thick: 1.35 },
+    { c1: [ 44, -26], c2: [  88, -34], p3: [  82, -66], delay: 0.29, thick: 1.35 },
+    { c1: [-28, -40], c2: [ -50, -80], p3: [ -24, -88], delay: 0.30, thick: 1.30 },
+    { c1: [ 28, -40], c2: [  52, -80], p3: [  26, -88], delay: 0.31, thick: 1.30 }
   ];
 
   function lerp(a, b, t) { return a + (b - a) * t; }
@@ -146,30 +123,26 @@
     };
   }
 
-  // Сэмплирование точек цветка для последующего распада в пепел
-  let flowerSamplePoints = [];
-
-  // ---------- Отрисовка лепестка как волнистой 3D-ленты ----------
+  // ---------- Отрисовка тонкого ленточного лепестка ----------
   function drawRibbonPetal(def, bloomP, time, alpha, scale, collectPoints) {
     const p = clamp01((bloomP - def.delay * 0.35) / 0.65);
     if (p <= 0.002 || alpha <= 0.005) return;
     const e = easeOutCubic(p);
 
-    // Бутон: лепестки поджаты вверх и узкие
-    const budEnd = { x: def.c1[0] * 0.18, y: -28 - Math.abs(def.c1[1]) * 0.12 };
-    const budC1  = { x: def.c1[0] * 0.12, y: def.c1[1] * 0.25 };
-    const budC2  = { x: def.c1[0] * 0.10, y: def.c2[1] * 0.22 };
+    // Бутон: узкий пучок, направленный вверх
+    const budEnd = { x: def.c1[0] * 0.14, y: -28 - Math.abs(def.c1[1]) * 0.10 };
+    const budC1  = { x: def.c1[0] * 0.10, y: def.c1[1] * 0.24 };
+    const budC2  = { x: def.c1[0] * 0.08, y: def.c2[1] * 0.20 };
 
-    const p0 = { x: (def.fold > 0 ? -1 : 1) * 1.5, y: 0 };
+    const p0 = { x: (def.fold > 0 ? -0.8 : 0.8), y: 0 };
     const c1 = { x: lerp(budC1.x, def.c1[0], e), y: lerp(budC1.y, def.c1[1], e) };
     const c2 = { x: lerp(budC2.x, def.c2[0], e), y: lerp(budC2.y, def.c2[1], e) };
     const p3 = { x: lerp(budEnd.x, def.p3[0], e), y: lerp(budEnd.y, def.p3[1], e) };
 
-    const SEGS = 26;
+    const SEGS = 24;
     const leftPts = [];
     const rightPts = [];
-    const spine = [];
-    const widthFactor = 0.22 + 0.78 * e;
+    const widthFactor = 0.24 + 0.76 * e;
 
     for (let i = 0; i <= SEGS; i++) {
       const t = i / SEGS;
@@ -183,34 +156,30 @@
       tx /= len; ty /= len;
       const nx = -ty, ny = tx;
 
-      // Профиль ширины: основание -> середина -> заострённый крючок
       let w;
-      if (t < 0.45) {
-        w = lerp(def.w[0], def.w[1], t / 0.45);
+      if (t < 0.42) {
+        w = lerp(def.w[0], def.w[1], t / 0.42);
       } else {
-        const k = (t - 0.45) / 0.55;
+        const k = (t - 0.42) / 0.58;
         w = lerp(def.w[1], def.w[2], Math.pow(k, 1.35));
       }
       w *= widthFactor;
 
-      // Волнистость краёв (складки ленты)
       const wave = Math.sin(t * 11 + def.phase + time * 0.0018) * def.ruffle * Math.sin(t * Math.PI) * e;
-      const asym = Math.sin(t * 6.5 + def.phase) * 2.2 * e;
 
       leftPts.push({
-        x: pt.x + nx * (w + wave + asym),
-        y: pt.y + ny * (w + wave + asym)
+        x: pt.x + nx * (w + wave),
+        y: pt.y + ny * (w + wave)
       });
       rightPts.push({
-        x: pt.x - nx * (w - wave * 0.4),
-        y: pt.y - ny * (w - wave * 0.4)
+        x: pt.x - nx * (w - wave * 0.35),
+        y: pt.y - ny * (w - wave * 0.35)
       });
-      spine.push(pt);
 
       if (collectPoints && i % 3 === 0) {
         collectPoints.push({
-          x: lerp(leftPts[i].x, rightPts[i].x, 0.5),
-          y: lerp(leftPts[i].y, rightPts[i].y, 0.5)
+          x: (leftPts[i].x + rightPts[i].x) * 0.5,
+          y: (leftPts[i].y + rightPts[i].y) * 0.5
         });
       }
     }
@@ -222,26 +191,24 @@
     for (let i = SEGS; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
     ctx.closePath();
 
-    // Градиент вдоль лепестка
     const grad = ctx.createLinearGradient(p0.x, p0.y, p3.x, p3.y);
-    grad.addColorStop(0.00, '#320004');
-    grad.addColorStop(0.22, '#8a000e');
-    grad.addColorStop(0.52, '#e3061c');
-    grad.addColorStop(0.80, '#ff1e2b');
-    grad.addColorStop(1.00, '#ff4d55');
+    grad.addColorStop(0.00, '#360004');
+    grad.addColorStop(0.22, '#90000e');
+    grad.addColorStop(0.55, '#e6091d');
+    grad.addColorStop(0.82, '#ff1f2d');
+    grad.addColorStop(1.00, '#ff5962');
 
     ctx.globalAlpha = alpha;
-    ctx.shadowColor = 'rgba(255, 10, 25, 0.95)';
-    ctx.shadowBlur = 14 * (0.4 + 0.6 * e);
+    ctx.shadowColor = 'rgba(255, 10, 25, 0.9)';
+    ctx.shadowBlur = 10 * (0.4 + 0.6 * e);
     ctx.fillStyle = grad;
     ctx.fill();
 
-    // Внутренняя тёмная складка вдоль ленты
+    // Внутренняя тёмная складка
     ctx.save();
     ctx.shadowBlur = 0;
     ctx.beginPath();
-    const midIdx = Math.floor(SEGS * 0.5);
-    const foldOffset = 0.42 * def.fold;
+    const foldOffset = 0.45 * def.fold;
     for (let i = 0; i <= SEGS; i++) {
       const f = Math.sin((i / SEGS) * Math.PI);
       const x = lerp(leftPts[i].x, rightPts[i].x, 0.5 - foldOffset * 0.5 * f);
@@ -249,43 +216,42 @@
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.strokeStyle = 'rgba(45, 0, 6, 0.72)';
-    ctx.lineWidth = 2.4 * scale * widthFactor;
+    ctx.lineWidth = 1.9 * scale * widthFactor;
     ctx.stroke();
 
-    // Яркий блик-кант по переднему краю (создаёт неоновый объём)
+    // Яркий неоновый кант по краю
     ctx.beginPath();
     const edgePts = def.fold > 0 ? leftPts : rightPts;
     for (let i = 2; i <= SEGS; i++) {
       if (i === 2) ctx.moveTo(edgePts[i].x, edgePts[i].y);
       else ctx.lineTo(edgePts[i].x, edgePts[i].y);
     }
-    ctx.strokeStyle = 'rgba(255, 115, 115, 0.72)';
-    ctx.lineWidth = 2.0 * scale;
+    ctx.strokeStyle = 'rgba(255, 125, 125, 0.75)';
+    ctx.lineWidth = 1.5 * scale;
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Дополнительный светлый мазок в середине ленты
+    // Мягкий блик в середине
     ctx.beginPath();
-    for (let i = 4; i < SEGS * 0.78; i++) {
+    for (let i = 4; i < SEGS * 0.76; i++) {
       const x = lerp(leftPts[i].x, rightPts[i].x, 0.35);
       const y = lerp(leftPts[i].y, rightPts[i].y, 0.35);
       if (i === 4) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = 'rgba(255, 75, 80, 0.38)';
-    ctx.lineWidth = 4.5 * scale * widthFactor;
+    ctx.strokeStyle = 'rgba(255, 85, 90, 0.4)';
+    ctx.lineWidth = 3.2 * scale * widthFactor;
     ctx.stroke();
 
     ctx.restore();
   }
 
-  // ---------- Отрисовка тычинок ----------
+  // ---------- Отрисовка тонкой тычинки ----------
   function drawStamen(def, bloomP, alpha, scale, collectPoints) {
     const p = clamp01((bloomP - def.delay * 0.35) / 0.65);
     if (p <= 0.002 || alpha <= 0.005) return;
     const e = easeOutCubic(p);
 
-    const p0 = { x: def.p3[0] < 0 ? -2 : 2, y: -2 };
-    // В бутоне тычинки поджаты вверх
+    const p0 = { x: def.p3[0] < 0 ? -1.5 : 1.5, y: -2 };
     const budC1 = { x: p0.x * 2, y: -18 };
     const budC2 = { x: p0.x * 2, y: -32 };
     const budP3 = { x: p0.x * 1.5, y: -42 };
@@ -296,54 +262,54 @@
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.shadowColor = 'rgba(255, 15, 35, 0.95)';
-    ctx.shadowBlur = 10 * (0.5 + 0.5 * e);
+    ctx.shadowColor = 'rgba(255, 15, 35, 0.9)';
+    ctx.shadowBlur = 7 * (0.5 + 0.5 * e);
 
-    // Основная красная нить
+    // Красная нить
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y);
-    ctx.strokeStyle = '#ff1525';
+    ctx.strokeStyle = '#ff1626';
     ctx.lineWidth = def.thick * scale * (0.55 + 0.45 * e);
     ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Светлый внутренний блик
+    // Тонкий светлый блик
     ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y);
-    ctx.strokeStyle = 'rgba(255, 120, 120, 0.65)';
-    ctx.lineWidth = def.thick * 0.42 * scale;
+    ctx.strokeStyle = 'rgba(255, 125, 125, 0.62)';
+    ctx.lineWidth = def.thick * 0.38 * scale;
     ctx.stroke();
 
-    // Точки для пепла
     if (collectPoints) {
       collectPoints.push({ x: p3.x, y: p3.y });
       collectPoints.push({ x: (c2.x + p3.x) * 0.5, y: (c2.y + p3.y) * 0.5 });
     }
 
-    // Светящийся пыльник на конце (бирюзово-жёлтая искра как на референсе)
-    if (e > 0.25) {
-      const aTip = clamp01((e - 0.25) / 0.45);
+    // Золотистый пыльник на конце (как на референсе)
+    if (e > 0.22) {
+      const aTip = clamp01((e - 0.22) / 0.45);
       ctx.save();
       ctx.translate(p3.x, p3.y);
       ctx.globalAlpha = alpha * aTip;
+      ctx.shadowColor = 'rgba(255, 200, 50, 0.95)';
+      ctx.shadowBlur = 9;
 
-      // Ореол пыльника
-      ctx.shadowColor = 'rgba(120, 255, 210, 0.95)';
-      ctx.shadowBlur = 12;
+      // Янтарная вытянутая пыльника
+      const dx = p3.x - c2.x, dy = p3.y - c2.y;
+      const ang = Math.atan2(dy, dx);
+      ctx.rotate(ang);
 
-      // Янтарно-жёлтая сердцевина
-      ctx.fillStyle = '#ffdf5e';
+      ctx.fillStyle = '#ffcf33';
       ctx.beginPath();
-      ctx.arc(0, 0, 2.3 * scale, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 3.0 * scale, 1.5 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Бирюзово-белая точка
-      ctx.fillStyle = '#c8fff2';
+      ctx.fillStyle = '#fff3a0';
       ctx.beginPath();
-      ctx.arc(-0.5 * scale, -0.7 * scale, 1.35 * scale, 0, Math.PI * 2);
+      ctx.arc(0.6 * scale, -0.4 * scale, 1.1 * scale, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -352,7 +318,7 @@
     ctx.restore();
   }
 
-  // ---------- Стебель и основание ----------
+  // ---------- Стебель ----------
   function drawStem(rootX, rootY, topX, topY, grow, sway, alpha) {
     if (grow <= 0.01 || alpha <= 0.01) return;
     const curX = rootX + (topX - rootX) * grow;
@@ -363,29 +329,29 @@
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // Тёмная тень стебля
+    // Тёмный контур
     ctx.beginPath();
     ctx.moveTo(rootX, rootY);
     ctx.quadraticCurveTo(midX, midY, curX, curY);
     ctx.strokeStyle = '#142e08';
-    ctx.lineWidth = 7.5;
+    ctx.lineWidth = 6.0;
     ctx.lineCap = 'round';
     ctx.stroke();
 
     // Основная зелень
     ctx.beginPath();
-    ctx.moveTo(rootX - 0.8, rootY);
-    ctx.quadraticCurveTo(midX - 0.8, midY, curX - 0.5, curY);
+    ctx.moveTo(rootX - 0.6, rootY);
+    ctx.quadraticCurveTo(midX - 0.6, midY, curX - 0.4, curY);
     ctx.strokeStyle = '#3d7d1c';
-    ctx.lineWidth = 4.6;
+    ctx.lineWidth = 3.6;
     ctx.stroke();
 
-    // Яркий лаймовый блик по левой кромке (как на фото)
+    // Яркий лаймовый блик слева
     ctx.beginPath();
-    ctx.moveTo(rootX - 2.0, rootY);
-    ctx.quadraticCurveTo(midX - 2.0, midY, curX - 1.5, curY + 4);
+    ctx.moveTo(rootX - 1.6, rootY);
+    ctx.quadraticCurveTo(midX - 1.6, midY, curX - 1.2, curY + 4);
     ctx.strokeStyle = '#9be842';
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 1.3;
     ctx.stroke();
 
     ctx.restore();
@@ -443,7 +409,6 @@
 
   function initScene() {
     particles.length = 0;
-    flowerSamplePoints = [];
     sceneStart = performance.now();
   }
 
@@ -454,23 +419,21 @@
     lastT = t;
     const elapsed = t - sceneStart;
 
-    // Глубокий чёрный фон
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
     const minDim = Math.min(W, H);
-    // Подгоняем масштаб, чтобы цветок с тычинками красиво помещался на любом экране
-    const scale = Math.min(W / 430, H / 420);
+    const scale = Math.min(W / 460, H / 440);
     const flowerX = W * 0.5;
     const flowerY = H * 0.42;
     const rootX = W * 0.5;
     const rootY = H * 1.02;
 
     // Тайминги:
-    // 0 .. 950 мс        — растёт стебель
-    // 700 .. 3000 мс     — распускается бутон
-    // 3000 .. 4400 мс    — держится раскрытым
-    // 4400 .. 6100 мс    — распадается в угли и пепел
+    // 0..950 мс        — растёт стебель
+    // 650..3000 мс     — распускается бутон
+    // 3000..4400 мс    — держится раскрытым
+    // 4400..6100 мс    — распадается в угли и пепел
     const growT = clamp01(elapsed / 950);
     const growE = easeOutCubic(growT);
 
@@ -491,10 +454,8 @@
       stemAlpha = Math.max(0, 1 - disT * 1.18);
     }
 
-    // 1) Стебель
     drawStem(rootX, rootY, curTopX, curTopY, growE, sway, stemAlpha * 0.96);
 
-    // 2) Цветок
     ctx.save();
     ctx.translate(curTopX, curTopY);
     ctx.rotate(sway * 0.025);
@@ -502,13 +463,13 @@
 
     const bloomWorld = bloomE * (0.22 + 0.78 * (elapsed > 550 ? 1 : 0));
 
-    // Ореол красного неонового свечения позади цветка (как на референсе)
+    // Красный ореол позади цветка
     if (flowerAlpha > 0.005) {
       const glowStrength = flowerAlpha * (0.35 + 0.65 * bloomE);
-      const gR = 148;
-      const glow = ctx.createRadialGradient(0, -22, 4, 0, -22, gR);
-      glow.addColorStop(0.00, `rgba(255, 20, 40, ${0.44 * glowStrength})`);
-      glow.addColorStop(0.28, `rgba(210, 0, 28, ${0.26 * glowStrength})`);
+      const gR = 155;
+      const glow = ctx.createRadialGradient(0, -26, 4, 0, -26, gR);
+      glow.addColorStop(0.00, `rgba(255, 20, 40, ${0.42 * glowStrength})`);
+      glow.addColorStop(0.28, `rgba(210, 0, 28, ${0.25 * glowStrength})`);
       glow.addColorStop(0.65, `rgba(110, 0, 16, ${0.10 * glowStrength})`);
       glow.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
 
@@ -516,55 +477,54 @@
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, -22, gR, 0, Math.PI * 2);
+      ctx.arc(0, -26, gR, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // Собираем точки только в фазе распада
     const sampleCollector = (elapsed > 4400 && flowerAlpha > 0.01) ? [] : null;
 
-    // 3) Тычинки заднего плана (первые 9) — рисуем до части лепестков
-    const midStamenCount = 9;
-    for (let i = 0; i < midStamenCount; i++) {
+    // Задние тычинки
+    const backStamens = 4;
+    for (let i = 0; i < backStamens; i++) {
       drawStamen(STAMEN_DEFS[i], bloomWorld, flowerAlpha, 1, sampleCollector);
     }
 
-    // 4) Задние и средние лепестки (z <= 4)
+    // Лепестки z <= 4
     for (const def of PETAL_DEFS) {
       if (def.z <= 4) drawRibbonPetal(def, bloomWorld, t, flowerAlpha, 1, sampleCollector);
     }
 
-    // 5) Передние тычинки (оставшиеся) — поверх лепестков
-    for (let i = midStamenCount; i < STAMEN_DEFS.length; i++) {
+    // Основные тычинки
+    for (let i = backStamens; i < STAMEN_DEFS.length; i++) {
       drawStamen(STAMEN_DEFS[i], bloomWorld, flowerAlpha, 1, sampleCollector);
     }
 
-    // 6) Передние лепестки (z > 4)
+    // Передние лепестки z > 4
     for (const def of PETAL_DEFS) {
       if (def.z > 4) drawRibbonPetal(def, bloomWorld, t, flowerAlpha, 1, sampleCollector);
     }
 
-    // 7) Основание / чашечка в жёлто-зелёном свечении
+    // Жёлто-зелёное основание цветка
     if (flowerAlpha > 0.01 && elapsed > 500) {
       ctx.save();
       ctx.globalAlpha = flowerAlpha;
-      const baseGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 16);
+      const baseGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 14);
       baseGlow.addColorStop(0.0, 'rgba(235, 255, 110, 0.95)');
       baseGlow.addColorStop(0.45, 'rgba(130, 220, 45, 0.75)');
       baseGlow.addColorStop(1.0, 'rgba(30, 75, 10, 0)');
       ctx.fillStyle = baseGlow;
       ctx.beginPath();
-      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
-    // 8) Спавн пепла из собранных точек цветка
+    // Спавн пепла
     if (sampleCollector && sampleCollector.length > 0) {
-      const picks = Math.min(sampleCollector.length, 14);
+      const picks = Math.min(sampleCollector.length, 16);
       for (let i = 0; i < picks; i++) {
-        if (Math.random() < 0.65) {
+        if (Math.random() < 0.68) {
           const pt = sampleCollector[(Math.random() * sampleCollector.length) | 0];
           spawnAshFromPoint(
             curTopX + pt.x * scale,
@@ -578,7 +538,6 @@
 
     ctx.restore();
 
-    // 9) Частицы
     updateAndDrawParticles(dt);
 
     if (elapsed > 7200) initScene();
