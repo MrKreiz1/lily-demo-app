@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Кровавая лилия</title>
+<title>Кровавая лилия — поле</title>
 <style>
   html,body{
     margin:0; padding:0; height:100%;
@@ -44,7 +44,7 @@
   resize();
   window.addEventListener('resize', () => { resize(); initScene(); });
 
-  // ---------- Геометрия лепестков ----------
+  // ---------- Базовые лепестки ----------
   const PETAL_DEFS = [
     { c1: [-22, -42], c2: [-10, -88], p3: [24, -82],   w: [5.0, 13.5, 1.8], ruffle: 3.2, phase: 0.4, delay: 0.00, z: 1, fold: 1 },
     { c1: [  4, -48], c2: [ 18, -96], p3: [-10, -106], w: [4.8, 13.0, 1.8], ruffle: 3.0, phase: 1.8, delay: 0.04, z: 1, fold: -1 },
@@ -69,7 +69,7 @@
     { c1: [ 26,  10], c2: [ 60,   0], p3: [ 40, -24],  w: [4.0, 10.5, 1.4], ruffle: 2.5, phase: 5.8, delay: 0.42, z: 7, fold: -1 }
   ];
 
-  // ---------- Тычинки ----------
+  // ---------- Базовые тычинки ----------
   const STAMEN_DEFS = [
     { c1: [-28, -62], c2: [-62, -104], p3: [-44, -124], delay: 0.16, thick: 1.45 },
     { c1: [-12, -64], c2: [-24, -118], p3: [ -6, -134], delay: 0.17, thick: 1.40 },
@@ -114,7 +114,151 @@
     };
   }
 
-  function drawRibbonPetal(def, bloomP, time, alpha, scale, collectPoints, burnProgress) {
+  // ---------- Генерация уникальных вариантов цветков ----------
+  function mulberry32(a) {
+    return function() {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function rotatePoint(x, y, ang) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    return [x * c - y * s, x * s + y * c];
+  }
+
+  function variantPetal(def, rnd, opts) {
+    opts = opts || {};
+    const rotJ = opts.rot !== undefined ? opts.rot : (rnd() - 0.5) * 0.28;
+    const lenJ = opts.len !== undefined ? opts.len : (0.84 + rnd() * 0.36);
+    const wJ = opts.w !== undefined ? opts.w : (0.80 + rnd() * 0.42);
+
+    const c1 = rotatePoint(def.c1[0] * lenJ, def.c1[1] * lenJ, rotJ);
+    const c2 = rotatePoint(def.c2[0] * lenJ, def.c2[1] * lenJ, rotJ);
+    const p3 = rotatePoint(def.p3[0] * lenJ, def.p3[1] * lenJ, rotJ);
+
+    return {
+      c1: c1, c2: c2, p3: p3,
+      w: [def.w[0] * wJ, def.w[1] * wJ, def.w[2] * wJ],
+      ruffle: def.ruffle * (0.7 + rnd() * 0.65),
+      phase: rnd() * Math.PI * 2,
+      delay: clamp01(def.delay + (rnd() - 0.5) * 0.1),
+      z: def.z + (rnd() - 0.5) * 0.7,
+      fold: rnd() < 0.22 ? -def.fold : def.fold
+    };
+  }
+
+  function variantStamen(def, rnd, isHero) {
+    const ang = (rnd() - 0.5) * 0.34;
+    const lenJ = isHero ? (0.95 + rnd() * 0.34) : (0.78 + rnd() * 0.42);
+
+    const c1 = rotatePoint(def.c1[0] * lenJ, def.c1[1] * lenJ, ang);
+    const c2 = rotatePoint(def.c2[0] * lenJ, def.c2[1] * lenJ, ang);
+    const p3 = rotatePoint(def.p3[0] * lenJ, def.p3[1] * lenJ, ang);
+
+    return {
+      c1: c1, c2: c2, p3: p3,
+      delay: clamp01(def.delay + (rnd() - 0.5) * 0.12),
+      thick: def.thick * (0.82 + rnd() * 0.38),
+      tipScale: 0.85 + rnd() * 0.42
+    };
+  }
+
+  function buildVariant(inst) {
+    const rnd = mulberry32(inst.id * 1337 + 77);
+    const isHero = inst.scale > 0.8;
+    const isLarge = inst.scale > 0.55;
+
+    const petals = [];
+    for (const def of PETAL_DEFS) {
+      if (!isHero && rnd() < 0.11 && petals.length > 10) continue;
+      petals.push(variantPetal(def, rnd));
+    }
+
+    const extras = isHero ? 5 : (isLarge ? 4 : 2 + Math.floor(rnd() * 3));
+    for (let i = 0; i < extras; i++) {
+      const src = PETAL_DEFS[(rnd() * PETAL_DEFS.length) | 0];
+      const ang = (rnd() - 0.5) * 1.5;
+      const lenJ = 1.02 + rnd() * 0.36;
+      const wJ = 0.82 + rnd() * 0.34;
+      const d = variantPetal(src, rnd, { rot: ang, len: lenJ, w: wJ });
+      d.z = rnd() < 0.5 ? 0.7 + rnd() * 3 : 5 + rnd() * 2.4;
+      d.delay = clamp01(src.delay * 0.75 + rnd() * 0.22);
+      petals.push(d);
+    }
+    petals.sort((a, b) => a.z - b.z);
+
+    const stamens = [];
+    for (const def of STAMEN_DEFS) {
+      if (!isHero && rnd() < 0.10) continue;
+      stamens.push(variantStamen(def, rnd, isHero));
+    }
+
+    const extraS = 3 + Math.floor(rnd() * 5) + (isHero ? 2 : 0);
+    for (let i = 0; i < extraS; i++) {
+      const src = STAMEN_DEFS[(rnd() * STAMEN_DEFS.length) | 0];
+      const st = variantStamen(src, rnd, isHero);
+      const a2 = (rnd() - 0.5) * 0.75;
+      st.c1 = rotatePoint(st.c1[0], st.c1[1], a2);
+      st.c2 = rotatePoint(st.c2[0], st.c2[1], a2);
+      st.p3 = rotatePoint(st.p3[0], st.p3[1], a2);
+      st.delay = clamp01(src.delay + rnd() * 0.22);
+      st.thick *= 0.85 + rnd() * 0.25;
+      st.tipScale *= 0.85 + rnd() * 0.3;
+      stamens.push(st);
+    }
+
+    const tipCols = ['#ffcf33', '#ffe066', '#ffb82e', '#fff0a0'];
+    for (const st of stamens) {
+      st.tipColor = tipCols[(rnd() * tipCols.length) | 0];
+    }
+
+    const petalsBack = petals.filter(p => p.z <= 4);
+    const petalsFront = petals.filter(p => p.z > 4);
+    const backCount = Math.min(5, Math.max(3, Math.floor(stamens.length * 0.22)));
+
+    return {
+      petalsBack: petalsBack,
+      petalsFront: petalsFront,
+      stamensBack: stamens.slice(0, backCount),
+      stamensFront: stamens.slice(backCount)
+    };
+  }
+
+  // ---------- Композиция поля (по референсу) ----------
+  const FLOWER_INSTANCES = [
+    // дальние маленькие — сгорают первыми; наклоны заметно разные
+    { id: 0, x: 0.23,  y: 0.885, scale: 0.31, depth: 0.05, alpha: 0.86, rot: -0.20, phase: 0.5, bloomDelay: 60,  bloomDur: 1450, segs: 10, shadow: 0 },
+    { id: 1, x: 0.45,  y: 0.805, scale: 0.36, depth: 0.15, alpha: 0.88, rot:  0.24, phase: 1.7, bloomDelay: 200, bloomDur: 1500, segs: 12, shadow: 0 },
+
+    // левая группа
+    { id: 2, x: 0.03,  y: 0.635, scale: 0.43, depth: 0.30, alpha: 0.90, rot: -0.30, phase: 2.6, bloomDelay: 360, bloomDur: 1550, segs: 12, shadow: 0 },
+    { id: 3, x: 0.185, y: 0.65,  scale: 0.45, depth: 0.42, alpha: 0.92, rot:  0.18, phase: 3.9, bloomDelay: 500, bloomDur: 1650, segs: 14, shadow: 1.5 },
+
+    // крупный справа (предпоследний) — опущен чуть ниже
+    { id: 4, x: 0.79,  y: 0.68,  scale: 0.66, depth: 0.76, alpha: 0.97, rot: -0.17, phase: 5.1, bloomDelay: 650, bloomDur: 1800, segs: 18, shadow: 4.5 },
+
+    // главный герой — сдвинут правее центра и опущен чуть ниже, сгорает последним
+    { id: 5, x: 0.585, y: 0.375, scale: 0.86, depth: 1.00, alpha: 1.00, rot:  0.11, phase: 0.9, bloomDelay: 800, bloomDur: 1950, segs: 22, shadow: 7 }
+  ];
+  FLOWER_INSTANCES.sort((a, b) => a.depth - b.depth);
+  FLOWER_INSTANCES.forEach((inst, idx) => {
+    inst.order = idx;
+    inst.variant = buildVariant(inst);
+  });
+
+  // ---------- Тайминги горения ----------
+  // Каскад внахлёст ускорен в 1.5 раза: шаг 633 мс при длительности 1900 мс
+  // (следующий загорается примерно на трети горения предыдущего)
+  const BURN_SEQ_START = 3000;
+  const BURN_STEP = 633;
+  const BURN_DURATION = 1900;
+  const CYCLE_RESET = 9500;
+
+  // ---------- Отрисовка лепестка ----------
+  function drawRibbonPetal(def, bloomP, time, alpha, segs, shadow, collectPoints, burnProgress) {
     const p = clamp01((bloomP - def.delay * 0.35) / 0.65);
     if (p <= 0.002 || alpha <= 0.005) return;
     const e = easeOutCubic(p);
@@ -128,7 +272,7 @@
     const c2 = { x: lerp(budC2.x, def.c2[0], e), y: lerp(budC2.y, def.c2[1], e) };
     const p3 = { x: lerp(budEnd.x, def.p3[0], e), y: lerp(budEnd.y, def.p3[1], e) };
 
-    const SEGS = 24;
+    const SEGS = segs;
 
     const pointBurns = [];
     let maxSeg = SEGS;
@@ -171,9 +315,7 @@
 
       if (maxSeg < SEGS) {
         const distFromEdge = maxSeg - i;
-        if (distFromEdge < 4) {
-          w *= 0.12 + 0.88 * (distFromEdge / 4);
-        }
+        if (distFromEdge < 4) w *= 0.12 + 0.88 * (distFromEdge / 4);
       }
 
       const wave = Math.sin(t * 11 + def.phase + time * 0.0018) * def.ruffle * Math.sin(t * Math.PI) * e;
@@ -206,6 +348,7 @@
     for (let i = maxSeg; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
     ctx.closePath();
 
+    // Красная палитра — всегда, независимо от горения
     const grad = ctx.createLinearGradient(p0.x, p0.y, p3.x, p3.y);
     grad.addColorStop(0.00, '#360004');
     grad.addColorStop(0.22, '#90000e');
@@ -214,12 +357,14 @@
     grad.addColorStop(1.00, '#ff5962');
 
     ctx.globalAlpha = alpha;
-    ctx.shadowColor = 'rgba(255, 10, 25, 0.9)';
-    ctx.shadowBlur = 10 * (0.4 + 0.6 * e);
+    if (shadow > 0) {
+      ctx.shadowColor = 'rgba(255, 10, 25, 0.9)';
+      ctx.shadowBlur = shadow * (0.4 + 0.6 * e);
+    } else {
+      ctx.shadowBlur = 0;
+    }
     ctx.fillStyle = grad;
     ctx.fill();
-
-    ctx.save();
     ctx.shadowBlur = 0;
 
     ctx.beginPath();
@@ -231,7 +376,7 @@
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.strokeStyle = 'rgba(45, 0, 6, 0.72)';
-    ctx.lineWidth = 1.9 * scale * widthFactor;
+    ctx.lineWidth = 1.9 * widthFactor;
     ctx.stroke();
 
     ctx.beginPath();
@@ -241,7 +386,7 @@
       else ctx.lineTo(edgePts[i].x, edgePts[i].y);
     }
     ctx.strokeStyle = 'rgba(255, 125, 125, 0.75)';
-    ctx.lineWidth = 1.5 * scale;
+    ctx.lineWidth = 1.5;
     ctx.lineCap = 'round';
     ctx.stroke();
 
@@ -253,11 +398,10 @@
       if (i === 4) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     }
     ctx.strokeStyle = 'rgba(255, 85, 90, 0.4)';
-    ctx.lineWidth = 3.2 * scale * widthFactor;
+    ctx.lineWidth = 3.2 * widthFactor;
     ctx.stroke();
 
-    ctx.restore();
-
+    // Огненная кромка горения
     if (burnProgress > 0.02 && maxSeg >= 1 && maxSeg < SEGS) {
       const eL = leftPts[maxSeg];
       const eR = rightPts[maxSeg];
@@ -268,6 +412,7 @@
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+
       const bg = ctx.createRadialGradient(midX, midY, 0, midX, midY, r);
       bg.addColorStop(0, 'rgba(255, 255, 220, 0.95)');
       bg.addColorStop(0.35, 'rgba(255, 200, 50, 0.9)');
@@ -277,16 +422,26 @@
       ctx.beginPath();
       ctx.arc(midX, midY, r, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(eL.x, eL.y);
+      ctx.lineTo(eR.x, eR.y);
+      ctx.strokeStyle = 'rgba(255, 242, 190, 0.95)';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
       ctx.restore();
     }
   }
 
-  function drawStamen(def, bloomP, alpha, scale, collectPoints, burnProgress) {
+  // ---------- Отрисовка тычинки ----------
+  function drawStamen(def, bloomP, alpha, shadow, collectPoints, burnProgress) {
     const p = clamp01((bloomP - def.delay * 0.35) / 0.65);
     if (p <= 0.002 || alpha <= 0.005) return;
     const e = easeOutCubic(p);
 
-    const burn = clamp01((burnProgress - 0.2) / 0.55);
+    const burn = clamp01((burnProgress - 0.15) / 0.6);
     const effAlpha = alpha * (1 - burn);
     if (effAlpha <= 0.005) return;
 
@@ -301,14 +456,17 @@
 
     ctx.save();
     ctx.globalAlpha = effAlpha;
-    ctx.shadowColor = 'rgba(255, 15, 35, 0.9)';
-    ctx.shadowBlur = 7 * (0.5 + 0.5 * e);
+
+    if (shadow > 0) {
+      ctx.shadowColor = 'rgba(255, 15, 35, 0.9)';
+      ctx.shadowBlur = shadow * 0.75 * (0.5 + 0.5 * e);
+    }
 
     ctx.beginPath();
     ctx.moveTo(p0.x, p0.y);
     ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y);
     ctx.strokeStyle = '#ff1626';
-    ctx.lineWidth = def.thick * scale * (0.55 + 0.45 * e);
+    ctx.lineWidth = def.thick * (0.55 + 0.45 * e);
     ctx.lineCap = 'round';
     ctx.stroke();
 
@@ -317,10 +475,10 @@
     ctx.moveTo(p0.x, p0.y);
     ctx.bezierCurveTo(c1.x, c1.y, c2.x, c2.y, p3.x, p3.y);
     ctx.strokeStyle = 'rgba(255, 125, 125, 0.62)';
-    ctx.lineWidth = def.thick * 0.38 * scale;
+    ctx.lineWidth = def.thick * 0.38;
     ctx.stroke();
 
-    if (collectPoints && burn > 0.05 && burn < 0.92) {
+    if (collectPoints && burn > 0.04 && burn < 0.92) {
       for (let k = 0; k < 2; k++) {
         const tt = 0.3 + Math.random() * 0.7;
         const pt = evalCubic(p0, c1, c2, p3, tt);
@@ -330,24 +488,26 @@
 
     if (e > 0.22) {
       const aTip = clamp01((e - 0.22) / 0.45);
+      const ts = def.tipScale || 1;
+
       ctx.save();
       ctx.translate(p3.x, p3.y);
       ctx.globalAlpha = effAlpha * aTip;
       ctx.shadowColor = 'rgba(255, 200, 50, 0.95)';
-      ctx.shadowBlur = 9;
+      ctx.shadowBlur = shadow > 0 ? 7 : 0;
 
       const dx = p3.x - c2.x, dy = p3.y - c2.y;
       const ang = Math.atan2(dy, dx);
       ctx.rotate(ang);
 
-      ctx.fillStyle = '#ffcf33';
+      ctx.fillStyle = def.tipColor || '#ffcf33';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 3.0 * scale, 1.5 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 3.0 * ts, 1.5 * ts, 0, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#fff3a0';
       ctx.beginPath();
-      ctx.arc(0.6 * scale, -0.4 * scale, 1.1 * scale, 0, Math.PI * 2);
+      ctx.arc(0.6 * ts, -0.4 * ts, 1.1 * ts, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
@@ -356,58 +516,199 @@
     ctx.restore();
   }
 
-  // ---------- Частицы (искры) ----------
-  const particles = [];
+  // ---------- Свечение цветка ----------
+  function drawFlowerGlow(inst, cx, cy, s, alpha, bloomE, burnProgress, t) {
+    const haloFade = 1 - burnProgress * 0.85;
+    const strength = alpha * (0.22 + 0.55 * bloomE) * haloFade;
+    if (strength > 0.005) {
+      const r = 118 * s;
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+      g.addColorStop(0.00, `rgba(255, 28, 42, ${0.3 * strength})`);
+      g.addColorStop(0.35, `rgba(190, 0, 24, ${0.16 * strength})`);
+      g.addColorStop(0.75, `rgba(85, 0, 12, ${0.06 * strength})`);
+      g.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
 
-  function spawnFireParticle(worldX, worldY, scale) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    if (burnProgress > 0 && burnProgress < 1) {
+      const fireAmount = Math.sin(burnProgress * Math.PI);
+      const flicker = 0.78 + 0.22 * Math.sin(t * 0.024 + inst.phase * 3) + 0.08 * Math.sin(t * 0.057 + inst.id * 1.7);
+      const fStrength = alpha * fireAmount * flicker;
+      if (fStrength > 0.01) {
+        const r = 150 * s;
+        const fg = ctx.createRadialGradient(cx, cy, 3, cx, cy, r);
+        fg.addColorStop(0.00, `rgba(255, 190, 70, ${0.5 * fStrength})`);
+        fg.addColorStop(0.30, `rgba(255, 95, 0, ${0.3 * fStrength})`);
+        fg.addColorStop(0.70, `rgba(160, 25, 0, ${0.1 * fStrength})`);
+        fg.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // ---------- Искры ----------
+  const particles = [];
+  const MAX_PARTICLES = 450;
+
+  function spawnFireParticle(worldX, worldY, s) {
+    if (particles.length >= MAX_PARTICLES) return;
+    const sizeScale = Math.max(0.55, Math.min(1.25, s));
     particles.push({
-      x: worldX + (Math.random() - 0.5) * 8 * scale,
-      y: worldY + (Math.random() - 0.5) * 4 * scale,
-      vx: (Math.random() - 0.5) * 1.9,
-      vy: -1.1 - Math.random() * 2.8,
+      x: worldX + (Math.random() - 0.5) * 7 * s,
+      y: worldY + (Math.random() - 0.5) * 4 * s,
+      vx: (Math.random() - 0.5) * 1.8,
+      vy: -0.95 - Math.random() * 2.6,
       life: 1,
-      decay: 0.0065 + Math.random() * 0.0085,
-      size: 0.8 + Math.random() * 2.4
+      decay: 0.0075 + Math.random() * 0.0105,
+      size: (0.7 + Math.random() * 2.0) * sizeScale
     });
   }
 
   function updateAndDrawParticles(dt) {
+    const k = dt * 0.075;
+    const kd = dt * 0.055;
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
 
-      p.x += p.vx * dt * 0.075;
-      p.y += p.vy * dt * 0.075;
-      p.vy -= 0.0025 * dt * 0.075;
-      p.vx += Math.sin(p.y * 0.07 + p.life * 18) * 0.14 * dt * 0.075;
-      p.life -= p.decay * dt * 0.055;
+      p.x += p.vx * k;
+      p.y += p.vy * k;
+      p.vy -= 0.0028 * k;
+      p.vx += Math.sin(p.y * 0.06 + p.life * 17) * 0.13 * k;
+      p.life -= p.decay * kd;
 
-      if (p.life <= 0 || p.x > W + 60 || p.y < -80 || p.y > H + 60) {
-        particles.splice(i, 1);
+      if (p.life <= 0 || p.x < -70 || p.x > W + 70 || p.y < -100 || p.y > H + 80) {
+        particles[i] = particles[particles.length - 1];
+        particles.pop();
         continue;
       }
 
       const t = p.life;
       let r, g, b, a;
       if (t > 0.75) {
-        const k = (t - 0.75) / 0.25;
-        r = 255; g = 205 + k * 50; b = 60 + k * 140;
-        a = 1;
+        const kk = (t - 0.75) * 4;
+        r = 255; g = 205 + kk * 50; b = 60 + kk * 140; a = 1;
       } else if (t > 0.5) {
-        const k = (t - 0.5) / 0.25;
-        r = 255; g = 125 + k * 80; b = 20 + k * 40;
-        a = 1;
+        const kk = (t - 0.5) * 4;
+        r = 255; g = 125 + kk * 80; b = 20 + kk * 40; a = 1;
       } else if (t > 0.25) {
-        const k = (t - 0.25) / 0.25;
-        r = 230 + k * 25; g = 50 + k * 75; b = 8 + k * 12;
+        const kk = (t - 0.25) * 4;
+        r = 230 + kk * 25; g = 50 + kk * 75; b = 8 + kk * 12;
         a = Math.min(1, t * 1.6);
       } else {
         r = 160 + t * 360; g = 20 + t * 120; b = 5 + t * 15;
         a = t * 1.1;
       }
-      ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, ${a.toFixed(3)})`;
+      ctx.fillStyle = `rgba(${r|0}, ${g|0}, ${b|0}, ${a.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.size * (0.45 + 0.7 * t), 0, Math.PI * 2);
       ctx.fill();
+    }
+  }
+
+  // ---------- Отрисовка одного цветка ----------
+  function drawFlower(inst, t, elapsed) {
+    const local = elapsed - inst.bloomDelay;
+    if (local < 0) return;
+
+    const appearT = clamp01(local / 420);
+    if (appearT <= 0.005) return;
+
+    const bloomT = clamp01((local - 100) / inst.bloomDur);
+    const bloomE = easeOutCubic(bloomT);
+
+    const burnStart = BURN_SEQ_START + inst.order * BURN_STEP;
+    const burnProgress = clamp01((elapsed - burnStart) / BURN_DURATION);
+    if (burnProgress >= 1) return;
+
+    const baseScale = Math.min(W / 430, H / 430);
+    const breathe = 1 + Math.sin(t * 0.0021 + inst.phase) * 0.015 * bloomE;
+    const appearScale = 0.78 + 0.22 * easeOutCubic(appearT);
+    const s = baseScale * inst.scale * breathe * appearScale;
+
+    const cx = inst.x * W;
+    const cy = inst.y * H;
+    const bob = Math.sin(t * 0.0013 + inst.phase * 1.7) * 2.8 * s * bloomE;
+    const sway = Math.sin(t * 0.0008 + inst.phase) * 0.028 * bloomE;
+    const rot = inst.rot + sway;
+
+    const alpha = inst.alpha * appearT;
+    if (alpha <= 0.005) return;
+
+    drawFlowerGlow(inst, cx, cy + bob, s, alpha, bloomE, burnProgress, t);
+
+    ctx.save();
+    ctx.translate(cx, cy + bob);
+    ctx.rotate(rot);
+    ctx.scale(s, s);
+
+    const waveTime = t + inst.phase * 900;
+    const sampleCollector = (burnProgress > 0.001 && burnProgress < 0.99) ? [] : null;
+    const v = inst.variant;
+
+    for (const st of v.stamensBack) {
+      drawStamen(st, bloomE, alpha, inst.shadow, sampleCollector, burnProgress);
+    }
+    for (const def of v.petalsBack) {
+      drawRibbonPetal(def, bloomE, waveTime, alpha, inst.segs, inst.shadow, sampleCollector, burnProgress);
+    }
+    for (const st of v.stamensFront) {
+      drawStamen(st, bloomE, alpha, inst.shadow, sampleCollector, burnProgress);
+    }
+    for (const def of v.petalsFront) {
+      drawRibbonPetal(def, bloomE, waveTime, alpha, inst.segs, inst.shadow, sampleCollector, burnProgress);
+    }
+
+    // Красная сердцевина
+    if (bloomE > 0.05 && burnProgress < 0.8) {
+      const coreFade = 1 - burnProgress / 0.8;
+      ctx.save();
+      ctx.globalAlpha = alpha * (0.25 + 0.5 * bloomE) * coreFade;
+      const coreGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 17);
+      coreGlow.addColorStop(0.00, 'rgba(255, 120, 70, 0.85)');
+      coreGlow.addColorStop(0.50, 'rgba(210, 20, 15, 0.45)');
+      coreGlow.addColorStop(1.00, 'rgba(80, 0, 0, 0)');
+      ctx.fillStyle = coreGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Спавн искр из мировых координат
+    if (sampleCollector && sampleCollector.length > 0 && burnProgress < 0.985) {
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+      const picks = Math.min(sampleCollector.length, 8);
+      for (let k = 0; k < picks; k++) {
+        if (Math.random() < 0.62) {
+          const pt = sampleCollector[(Math.random() * sampleCollector.length) | 0];
+          const wx = cx + (pt.x * cr - pt.y * sr) * s;
+          const wy = cy + bob + (pt.x * sr + pt.y * cr) * s;
+          spawnFireParticle(wx, wy, s);
+        }
+      }
+      if (Math.random() < 0.35) {
+        spawnFireParticle(
+          cx + (Math.random() - 0.5) * 24 * s,
+          cy + bob + (Math.random() - 0.5) * 14 * s,
+          s
+        );
+      }
     }
   }
 
@@ -426,145 +727,30 @@
     lastT = t;
     const elapsed = t - sceneStart;
 
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
-    const baseScale = Math.min(W / 430, H / 430);
-    const cx = W * 0.5;
-    const cy = H * 0.5;
+    // Фоновое бордовое зарево
+    const bg = ctx.createRadialGradient(
+      W * 0.5, H * 0.42, Math.min(W, H) * 0.03,
+      W * 0.5, H * 0.52, Math.max(W, H) * 0.78
+    );
+    bg.addColorStop(0.00, 'rgba(72, 0, 10, 0.55)');
+    bg.addColorStop(0.35, 'rgba(38, 0, 6, 0.34)');
+    bg.addColorStop(0.75, 'rgba(15, 0, 2, 0.12)');
+    bg.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
 
-    const PITCH = 0.64;
-    const Y_STRETCH = 1.38;
-
-    const appearT = clamp01(elapsed / 500);
-    const bloomT = clamp01((elapsed - 400) / 2200);
-    const bloomE = easeOutCubic(bloomT);
-
-    // Горение начинается в 2 раза раньше: было 3200 → стало 1600
-    const BURN_START = 1600;
-    const BURN_DURATION = 2600;
-    const burning = elapsed > BURN_START;
-    const burnProgress = burning ? clamp01((elapsed - BURN_START) / BURN_DURATION) : 0;
-
-    const bob = Math.sin(t * 0.0016) * 5.5 * bloomE;
-
-    const breath = 1 + Math.sin(t * 0.0021) * 0.02 * bloomE;
-    const appearScale = 0.78 + 0.22 * easeOutCubic(appearT);
-    const sBase = baseScale * breath * appearScale;
-
-    const flowerAlpha = appearT;
-
-    if (flowerAlpha > 0.005 && burnProgress < 0.95) {
-      const fadeOut = 1 - burnProgress * 0.85;
-      const glowStrength = flowerAlpha * (0.3 + 0.7 * bloomE) * fadeOut;
-      const gR = 165;
-      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, gR);
-      if (burning) {
-        glow.addColorStop(0.00, `rgba(255, 150, 30, ${0.42 * glowStrength})`);
-        glow.addColorStop(0.30, `rgba(255, 80, 0, ${0.26 * glowStrength})`);
-        glow.addColorStop(0.68, `rgba(140, 20, 0, ${0.1 * glowStrength})`);
-      } else {
-        glow.addColorStop(0.00, `rgba(255, 20, 40, ${0.38 * glowStrength})`);
-        glow.addColorStop(0.30, `rgba(200, 0, 26, ${0.22 * glowStrength})`);
-        glow.addColorStop(0.68, `rgba(100, 0, 14, ${0.09 * glowStrength})`);
-      }
-      glow.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(cx, cy, gR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (burning && burnProgress < 1) {
-      const flicker = 0.75 + 0.25 * Math.sin(t * 0.021) + 0.1 * Math.sin(t * 0.053);
-      const fireGlowStrength = Math.sin(burnProgress * Math.PI) * flicker;
-      const gR = 210;
-      const fg = ctx.createRadialGradient(cx, cy, 6, cx, cy, gR);
-      fg.addColorStop(0.00, `rgba(255, 170, 40, ${0.45 * fireGlowStrength})`);
-      fg.addColorStop(0.30, `rgba(255, 90, 0, ${0.28 * fireGlowStrength})`);
-      fg.addColorStop(0.70, `rgba(160, 25, 0, ${0.1 * fireGlowStrength})`);
-      fg.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
-
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = fg;
-      ctx.beginPath();
-      ctx.arc(cx, cy, gR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    if (flowerAlpha > 0.005 && burnProgress < 1) {
-      ctx.save();
-      ctx.translate(cx, cy + bob);
-      ctx.transform(1, 0, 0, PITCH, 0, 0);
-      ctx.scale(sBase, sBase * Y_STRETCH);
-
-      const sampleCollector = burning ? [] : null;
-
-      const backStamens = 4;
-      for (let i = 0; i < backStamens; i++) {
-        drawStamen(STAMEN_DEFS[i], bloomE, flowerAlpha, 1, sampleCollector, burnProgress);
-      }
-
-      for (const def of PETAL_DEFS) {
-        if (def.z <= 4) drawRibbonPetal(def, bloomE, t, flowerAlpha, 1, sampleCollector, burnProgress);
-      }
-
-      for (let i = backStamens; i < STAMEN_DEFS.length; i++) {
-        drawStamen(STAMEN_DEFS[i], bloomE, flowerAlpha, 1, sampleCollector, burnProgress);
-      }
-
-      for (const def of PETAL_DEFS) {
-        if (def.z > 4) drawRibbonPetal(def, bloomE, t, flowerAlpha, 1, sampleCollector, burnProgress);
-      }
-
-      if (burnProgress < 0.75) {
-        const coreFade = 1 - burnProgress / 0.75;
-        ctx.save();
-        ctx.globalAlpha = flowerAlpha * (0.4 + 0.6 * bloomE) * coreFade;
-        const coreGlow = ctx.createRadialGradient(0, 0, 0, 0, 0, 16);
-        if (burning) {
-          coreGlow.addColorStop(0.0, 'rgba(255, 245, 180, 0.98)');
-          coreGlow.addColorStop(0.5, 'rgba(255, 120, 30, 0.75)');
-          coreGlow.addColorStop(1.0, 'rgba(160, 30, 0, 0)');
-        } else {
-          coreGlow.addColorStop(0.0, 'rgba(255, 235, 120, 0.95)');
-          coreGlow.addColorStop(0.5, 'rgba(255, 80, 30, 0.6)');
-          coreGlow.addColorStop(1.0, 'rgba(120, 0, 0, 0)');
-        }
-        ctx.fillStyle = coreGlow;
-        ctx.beginPath();
-        ctx.arc(0, 0, 16, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      if (sampleCollector && sampleCollector.length > 0 && burnProgress < 0.98) {
-        const picks = Math.min(sampleCollector.length, 26);
-        for (let i = 0; i < picks; i++) {
-          if (Math.random() < 0.85) {
-            const pt = sampleCollector[(Math.random() * sampleCollector.length) | 0];
-            const lx = pt.x * sBase;
-            const ly = pt.y * sBase * Y_STRETCH;
-            spawnFireParticle(cx + lx, cy + bob + ly * PITCH, baseScale);
-          }
-        }
-        if (Math.random() < 0.6) {
-          spawnFireParticle(cx + (Math.random() - 0.5) * 40, cy + bob, baseScale);
-        }
-      }
-
-      ctx.restore();
+    for (const inst of FLOWER_INSTANCES) {
+      drawFlower(inst, t, elapsed);
     }
 
     updateAndDrawParticles(dt);
 
-    if (elapsed > 6600) initScene();
+    if (elapsed > CYCLE_RESET) initScene();
 
     requestAnimationFrame(loop);
   }
