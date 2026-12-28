@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Кровавые лилии</title>
+<title>Кровавая лилия</title>
 <style>
   html,body{
     margin:0; padding:0; height:100%;
-    background:#070000; overflow:hidden;
+    background:#030000; overflow:hidden;
     touch-action:none; -webkit-user-select:none; user-select:none;
   }
   canvas{display:block; width:100vw; height:100vh}
@@ -40,217 +40,267 @@
   resize();
   window.addEventListener('resize', () => { resize(); initScene(); });
 
-  // ---------- Отрисовка паучьей лилии (Lycoris radiata) ----------
-  function drawSpiderLily(cx, cy, scale, bloom, alpha, sway) {
+  // ---------- Отрисовка одной паучьей лилии ----------
+  // bloom: 0 — закрытый бутон, 1 — полностью раскрыта
+  function drawSpiderLily(cx, cy, scale, bloom, alpha, sway, time) {
     if (alpha <= 0.005) return;
 
     ctx.save();
     ctx.translate(cx, cy);
-    ctx.rotate(sway * 0.12);
+    ctx.rotate(sway * 0.08);
     ctx.scale(scale, scale);
+
+    // 1) Мягкое красное свечение позади цветка (как на референсе)
+    const glowR = 115 * (0.45 + 0.55 * bloom);
+    const glow = ctx.createRadialGradient(0, -12, 4, 0, -12, glowR);
+    glow.addColorStop(0.00, `rgba(255, 35, 45, ${0.55 * alpha * (0.5 + 0.5 * bloom)})`);
+    glow.addColorStop(0.35, `rgba(200, 0, 20, ${0.28 * alpha * bloom})`);
+    glow.addColorStop(1.00, 'rgba(0, 0, 0, 0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, -12, glowR, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.globalAlpha = alpha;
 
-    // --- Тычинки (длинные дуги с золотыми кончиками) ---
-    const stamenCount = 7;
-    const stamenAngles = [
-      -1.55, -1.15, -0.75, -0.35, 0.05, 0.45, 0.85
+    // Включаем неоновое свечение для элементов цветка
+    ctx.shadowColor = 'rgba(255, 15, 35, 0.95)';
+    ctx.shadowBlur = 16 * (0.5 + 0.5 * bloom);
+
+    // ---------- Тычинки (длинные дуги) ----------
+    const stamens = [
+      // angle: базовый угол, len: длина, curve: изгиб, delay: раскрытие
+      { a: -1.78, len: 150, curve: -24, tip: 1.0 },
+      { a: -1.42, len: 172, curve: -18, tip: 1.0 },
+      { a: -1.10, len: 185, curve: -10, tip: 1.0 },
+      { a: -0.82, len: 192, curve:  -4, tip: 1.0 },
+      { a: -0.52, len: 188, curve:   6, tip: 1.0 },
+      { a: -0.20, len: 176, curve:  14, tip: 1.0 },
+      { a:  0.14, len: 155, curve:  22, tip: 1.0 },
+      { a: -1.62, len: 136, curve: -30, tip: 0.9 }
     ];
-    const stamenLens = [
-      2.6, 3.3, 3.7, 3.8, 3.5, 2.9, 2.2
-    ];
 
-    for (let i = 0; i < stamenCount; i++) {
-      // В бутоне тычинки поджаты, при bloom раскрываются
-      const spreadAng = stamenAngles[i] * (0.15 + 0.85 * bloom);
-      const len = stamenLens[i] * (0.15 + 0.85 * bloom);
+    for (let i = 0; i < stamens.length; i++) {
+      const s = stamens[i];
+      // В бутоне тычинки собраны вверх (-PI/2), раскрываясь разлетаются веером
+      const targetAngle = s.a;
+      const budAngle = -Math.PI / 2 + (s.a + Math.PI / 2) * 0.12;
+      const ang = budAngle + (targetAngle - budAngle) * bloom;
 
-      const baseX = Math.sin(spreadAng * 0.25) * 12;
-      const baseY = -Math.cos(spreadAng * 0.25) * 12;
+      const len = s.len * (0.08 + 0.92 * bloom);
 
-      // Направление изгиба дуги
-      const dirX = Math.sin(spreadAng);
-      const dirY = -Math.cos(spreadAng);
+      const startX = Math.sin(ang * 0.35) * 4;
+      const startY = -Math.cos(ang * 0.35) * 4;
 
-      // Контрольные точки красивой дуги (сначала наружу, потом кончик приподнимается)
-      const midX = baseX + dirX * len * 70 + (i < 3 ? -35 : 35) * bloom;
-      const midY = baseY + dirY * len * 65 - 35 * bloom;
+      const dirX = Math.sin(ang);
+      const dirY = -Math.cos(ang);
 
-      const tipX = baseX + dirX * len * 115 + (i < 3 ? -55 : 55) * bloom;
-      const tipY = baseY + dirY * len * 95 - 75 * bloom;
+      // Перпендикуляр для изгиба дуги
+      const perpX = -dirY;
+      const perpY =  dirX;
 
-      // Тонкая красная нить
+      // Дуга: сначала уходит в сторону, кончик плавно изгибается
+      const ctrlDist = len * 0.58;
+      const ctrlX = startX + dirX * ctrlDist + perpX * s.curve * bloom * 0.75;
+      const ctrlY = startY + dirY * ctrlDist + perpY * s.curve * bloom * 0.75;
+
+      const tipDist = len * 0.96;
+      const tipX = startX + dirX * tipDist + perpX * s.curve * bloom * 1.25;
+      const tipY = startY + dirY * tipDist + perpY * s.curve * bloom * 1.25;
+
+      // Тонкая красная тычинка
       ctx.beginPath();
-      ctx.moveTo(baseX, baseY);
-      ctx.quadraticCurveTo(midX, midY, tipX, tipY);
-      ctx.strokeStyle = 'rgba(195, 18, 30, 0.92)';
-      ctx.lineWidth = 1.5;
+      ctx.moveTo(startX, startY);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+      ctx.strokeStyle = '#ff1828';
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
       ctx.stroke();
 
-      // Бликовая прожилка
+      // Светлая внутренняя нить для объёма
       ctx.beginPath();
-      ctx.moveTo(baseX, baseY);
-      ctx.quadraticCurveTo(midX, midY, tipX, tipY);
-      ctx.strokeStyle = 'rgba(255, 95, 95, 0.35)';
-      ctx.lineWidth = 0.6;
+      ctx.moveTo(startX, startY);
+      ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+      ctx.strokeStyle = 'rgba(255, 120, 130, 0.55)';
+      ctx.lineWidth = 0.7;
       ctx.stroke();
 
-      // Золотистый пыльник на конце
+      // Светящийся пыльник на конце (в стиле референса: золотисто-бирюзовый отблеск)
       if (bloom > 0.25) {
-        const antherA = Math.min(1, (bloom - 0.25) / 0.5);
+        const tipAlpha = Math.min(1, (bloom - 0.25) / 0.45);
         ctx.save();
         ctx.translate(tipX, tipY);
-        ctx.rotate(spreadAng * 0.6);
-        ctx.globalAlpha = alpha * antherA;
-        ctx.fillStyle = '#f5c542';
+        ctx.shadowColor = 'rgba(180, 255, 220, 0.95)';
+        ctx.shadowBlur = 10;
+        ctx.globalAlpha = alpha * tipAlpha;
+
+        // Золотистая серединка
+        ctx.fillStyle = '#ffe066';
         ctx.beginPath();
-        ctx.ellipse(0, -2, 2.6, 5.2, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 3.0, 1.7, ang, 0, Math.PI * 2);
         ctx.fill();
-        ctx.fillStyle = 'rgba(255, 245, 180, 0.8)';
+
+        // Голубовато-белый кончик
+        ctx.fillStyle = '#b8fff0';
         ctx.beginPath();
-        ctx.ellipse(-0.6, -3.2, 1.1, 2.2, 0, 0, Math.PI * 2);
+        ctx.arc(Math.cos(ang) * 1.5, Math.sin(ang) * 1.5, 1.3, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
     }
 
-    // --- 6 лепестков (узкие, волнистые, сильно отогнутые назад) ---
+    // ---------- 6 лепестков ----------
     const petalCount = 6;
     for (let i = 0; i < petalCount; i++) {
-      const baseAngle = (i / petalCount) * Math.PI * 2 - Math.PI / 2 + 0.2;
-      const openAngle = baseAngle + Math.sin(i * 2.1) * 0.12;
+      const baseAng = (i / petalCount) * Math.PI * 2 - Math.PI / 2;
+      const budAng  = -Math.PI / 2 + Math.sin(i * 1.3) * 0.14;
+      // Легкое покачивание лепестков
+      const microSway = Math.sin(time * 0.002 + i * 1.7) * 0.035 * bloom;
+      const ang = budAng + (baseAng - budAng) * bloom + microSway;
 
       ctx.save();
-      ctx.rotate(openAngle * (0.25 + 0.75 * bloom));
+      ctx.rotate(ang);
 
-      const pLen = (72 + (i % 2) * 12) * (0.25 + 0.75 * bloom);
-      const width = 14.5 * (0.3 + 0.7 * bloom);
+      // Длина и изгиб раскрытия
+      const pLen = (66 + (i % 2) * 8) * (0.28 + 0.72 * bloom);
+      const width = 11.5 * (0.35 + 0.65 * bloom);
 
-      // 1) Тёмная подложка лепестка (глубина)
+      // Форма узкого волнистого лепестка с загибом назад
+      // Лепесток рисуется вверх (от 0,0 к -pLen)
       ctx.beginPath();
-      ctx.moveTo(-2.5, 0);
+      ctx.moveTo(-2.0, 0);
+      // Левая грань
       ctx.bezierCurveTo(
-        -width * 1.05, -pLen * 0.28,
-        -width * 0.95, -pLen * 0.70,
-        -width * 0.15, -pLen * 0.88
+        -width * 1.05, -pLen * 0.26,
+        -width * 0.90, -pLen * 0.62,
+        -width * 0.05, -pLen * 0.84
       );
-      // Загиб кончика
-      ctx.quadraticCurveTo(
-        width * 0.25, -pLen * 1.06,
-        width * 0.72, -pLen * 0.92
-      );
+      // Завитой кончик (крючок)
+      const curl = 1.0 * bloom;
       ctx.bezierCurveTo(
-         width * 0.85, -pLen * 0.62,
-         width * 0.95, -pLen * 0.25,
-         2.5, 0
+         width * 0.55, -pLen * 0.98,
+         width * 1.25 * curl, -pLen * 0.90,
+         width * 0.95, -pLen * 0.68
+      );
+      // Правая грань обратно к центру
+      ctx.bezierCurveTo(
+         width * 0.72, -pLen * 0.44,
+         width * 0.95, -pLen * 0.20,
+         2.0, 0
       );
       ctx.closePath();
 
       const grad = ctx.createLinearGradient(0, 0, 0, -pLen);
-      grad.addColorStop(0.0, '#2b0004');
-      grad.addColorStop(0.28, '#8c0612');
-      grad.addColorStop(0.68, '#e3172b');
-      grad.addColorStop(0.92, '#ff4757');
-      grad.addColorStop(1.0, '#ff7b85');
+      grad.addColorStop(0.00, '#420007');
+      grad.addColorStop(0.22, '#b00716');
+      grad.addColorStop(0.58, '#f51224');
+      grad.addColorStop(0.88, '#ff3b4a');
+      grad.addColorStop(1.00, '#ff7a84');
       ctx.fillStyle = grad;
       ctx.fill();
 
-      // 2) Волнистый внутренний блик/складка
+      // Внутренняя складка-блик
       ctx.beginPath();
       ctx.moveTo(0, -pLen * 0.08);
       ctx.bezierCurveTo(
-        -width * 0.35, -pLen * 0.32,
-        -width * 0.25, -pLen * 0.62,
-         width * 0.10, -pLen * 0.86
+        -width * 0.35, -pLen * 0.30,
+        -width * 0.15, -pLen * 0.64,
+         width * 0.32, -pLen * 0.82
       );
       ctx.bezierCurveTo(
-         width * 0.42, -pLen * 0.64,
-         width * 0.22, -pLen * 0.30,
+         width * 0.30, -pLen * 0.52,
+         width * 0.18, -pLen * 0.24,
          0, -pLen * 0.08
       );
-      ctx.fillStyle = 'rgba(255, 70, 85, 0.45)';
+      ctx.fillStyle = 'rgba(255, 95, 105, 0.42)';
       ctx.fill();
 
-      // 3) Тёмная центральная линия сгиба
+      // Тёмная линия перегиба лепестка
       ctx.beginPath();
-      ctx.moveTo(0, -pLen * 0.06);
+      ctx.moveTo(0, -pLen * 0.05);
       ctx.quadraticCurveTo(
-        -width * 0.18, -pLen * 0.52,
-         width * 0.38, -pLen * 0.93
+        -width * 0.12, -pLen * 0.48,
+         width * 0.58, -pLen * 0.88
       );
-      ctx.strokeStyle = 'rgba(45, 0, 5, 0.7)';
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      // 4) Яркий тонкий кант по краю
-      ctx.beginPath();
-      ctx.moveTo(width * 0.72, -pLen * 0.92);
-      ctx.bezierCurveTo(
-         width * 0.95, -pLen * 0.58,
-         width * 0.65, -pLen * 0.20,
-         2.5, 0
-      );
-      ctx.strokeStyle = 'rgba(255, 130, 135, 0.55)';
-      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(55, 0, 8, 0.72)';
+      ctx.lineWidth = 1.5;
       ctx.stroke();
 
       ctx.restore();
     }
 
-    // Центр цветка
-    ctx.fillStyle = '#3d0005';
+    // ---------- Основание цветка (жёлто-зелёный стык со стеблем) ----------
+    ctx.shadowBlur = 0;
+    const neckGrad = ctx.createRadialGradient(0, 2, 0, 0, 2, 10);
+    neckGrad.addColorStop(0, 'rgba(220, 255, 90, 0.95)');
+    neckGrad.addColorStop(0.5, 'rgba(120, 200, 40, 0.8)');
+    neckGrad.addColorStop(1, 'rgba(40, 90, 10, 0)');
+    ctx.fillStyle = neckGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, 7 * (0.5 + 0.5 * bloom), 0, Math.PI * 2);
+    ctx.arc(0, 2, 9, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
   }
 
   // ---------- Стебель ----------
-  function drawStem(baseX, baseY, topX, topY, grow, sway, alpha) {
+  function drawStem(rootX, rootY, topX, topY, grow, sway, alpha) {
     if (grow <= 0.01 || alpha <= 0.01) return;
-    const curX = baseX + (topX - baseX) * grow;
-    const curY = baseY + (topY - baseY) * grow;
-    const ctrlX = (baseX + curX) / 2 + sway * 18;
-    const ctrlY = (baseY + curY) / 2;
+
+    const curX = rootX + (topX - rootX) * grow;
+    const curY = rootY + (topY - rootY) * grow;
+
+    const midX = (rootX + curX) / 2 + sway * 14;
+    const midY = (rootY + curY) / 2;
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
+    // Тёмная основа стебля
     ctx.beginPath();
-    ctx.moveTo(baseX, baseY);
-    ctx.quadraticCurveTo(ctrlX, ctrlY, curX, curY);
-    ctx.strokeStyle = '#2d4c12';
-    ctx.lineWidth = 6.5;
+    ctx.moveTo(rootX, rootY);
+    ctx.quadraticCurveTo(midX, midY, curX, curY);
+    ctx.strokeStyle = '#17360a';
+    ctx.lineWidth = 8.5;
     ctx.lineCap = 'round';
     ctx.stroke();
 
+    // Основной зелёный
     ctx.beginPath();
-    ctx.moveTo(baseX, baseY);
-    ctx.quadraticCurveTo(ctrlX, ctrlY, curX, curY);
-    ctx.strokeStyle = '#5f8c2a';
-    ctx.lineWidth = 2.6;
+    ctx.moveTo(rootX, rootY);
+    ctx.quadraticCurveTo(midX, midY, curX, curY);
+    ctx.strokeStyle = '#3b7a1a';
+    ctx.lineWidth = 5.2;
+    ctx.stroke();
+
+    // Яркий блик слева (как на картинке)
+    ctx.beginPath();
+    ctx.moveTo(rootX - 1.6, rootY);
+    ctx.quadraticCurveTo(midX - 1.6, midY, curX - 1.2, curY + 4);
+    ctx.strokeStyle = '#8fe03c';
+    ctx.lineWidth = 1.8;
     ctx.stroke();
 
     ctx.restore();
   }
 
-  // ---------- Частицы пепла ----------
+  // ---------- Пепел и угли ----------
   const particles = [];
 
-  function spawnAshFromLily(lx, ly, scale) {
-    const count = 2;
-    for (let k = 0; k < count; k++) {
+  function spawnAsh(lx, ly, scale) {
+    for (let k = 0; k < 3; k++) {
       const ang = Math.random() * Math.PI * 2;
       const rad = Math.random() * 95 * scale;
       particles.push({
         x: lx + Math.cos(ang) * rad,
         y: ly + Math.sin(ang) * rad,
-        vx: 1.2 + Math.random() * 2.6,          // ветер вправо
-        vy: -0.4 + Math.random() * 1.1,         // слегка вверх/вниз
+        vx: 1.0 + Math.random() * 2.8,
+        vy: -0.8 + Math.random() * 1.5,
         life: 1,
-        decay: 0.005 + Math.random() * 0.007,
-        size: 0.8 + Math.random() * 2.4,
-        ember: Math.random() < 0.65
+        decay: 0.005 + Math.random() * 0.006,
+        size: 0.8 + Math.random() * 2.3,
+        ember: Math.random() < 0.7
       });
     }
   }
@@ -258,71 +308,53 @@
   function updateAndDrawParticles(dt) {
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
-      p.x += p.vx * dt * 0.065;
-      p.y += p.vy * dt * 0.065 + Math.sin((p.x + p.life * 100) * 0.02) * 0.25;
-      p.vx += 0.012 * dt * 0.05;
-      p.life -= p.decay * dt * 0.06;
+      p.x += p.vx * dt * 0.068;
+      p.y += p.vy * dt * 0.068 + Math.sin((p.x + p.life * 90) * 0.025) * 0.28;
+      p.vx += 0.014 * dt * 0.05;
+      p.life -= p.decay * dt * 0.055;
 
-      if (p.life <= 0 || p.x > W + 50 || p.y < -50 || p.y > H + 50) {
+      if (p.life <= 0 || p.x > W + 60 || p.y < -60 || p.y > H + 60) {
         particles.splice(i, 1);
         continue;
       }
 
       const t = p.life;
-      if (p.ember && t > 0.45) {
-        // Тлеющий уголёк (красно-оранжевый)
-        const heat = (t - 0.45) / 0.55;
-        ctx.fillStyle = `rgba(255, ${Math.floor(70 + heat * 120)}, 30, ${Math.min(1, t * 1.4)})`;
+      if (p.ember && t > 0.4) {
+        const heat = (t - 0.4) / 0.6;
+        ctx.fillStyle = `rgba(255, ${Math.floor(60 + heat * 130)}, 30, ${Math.min(1, t * 1.5)})`;
       } else {
-        // Серый пепел
-        const g = Math.floor(70 + t * 95);
-        ctx.fillStyle = `rgba(${g}, ${g - 8}, ${g - 5}, ${Math.min(1, t * 1.3)})`;
+        const g = Math.floor(65 + t * 95);
+        ctx.fillStyle = `rgba(${g}, ${g - 7}, ${g - 4}, ${Math.min(1, t * 1.3)})`;
       }
       ctx.beginPath();
-      ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * t), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, p.size * (0.45 + 0.55 * t), 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // ---------- Композиция из лилий ----------
-  const lilies = [];
+  // ---------- Сцена с одной лилией ----------
+  let lily = null;
   let sceneStart = 0;
 
   function initScene() {
-    lilies.length = 0;
     particles.length = 0;
     sceneStart = performance.now();
 
-    const baseY = H * 1.03;
     const minDim = Math.min(W, H);
+    // Цветок чуть выше центра, стебель уходит к нижнему краю
+    const flowerX = W * 0.5;
+    const flowerY = H * 0.40;
+    const scale = (minDim / 390);
 
-    // Раскладка в стиле референса: главная высокая лилия + группы по бокам/снизу
-    const layout = [
-      // xFrac, yFrac, scaleFactor, stemLean, delay
-      { x: 0.46, y: 0.34, sc: 0.58, lean: -0.10, delay: 150, stem: true },  // главная верхняя
-      { x: 0.77, y: 0.58, sc: 0.44, lean:  0.12, delay: 420, stem: true },  // правая средняя
-      { x: 0.20, y: 0.68, sc: 0.36, lean: -0.14, delay: 650, stem: true },  // левая нижняя
-      { x: 0.58, y: 0.76, sc: 0.28, lean:  0.05, delay: 850, stem: true },  // нижняя центр-право
-      { x: 0.34, y: 0.82, sc: 0.24, lean: -0.04, delay: 1050, stem: true }  // нижняя центр-лево
-    ];
-
-    for (const item of layout) {
-      const fx = W * item.x;
-      const fy = H * item.y;
-      const scale = (minDim / 260) * item.sc;
-      // Точка укоренения стебля внизу
-      const rootX = W * Math.min(0.95, Math.max(0.05, item.x + item.lean));
-      lilies.push({
-        x: fx,
-        y: fy,
-        rootX,
-        rootY: baseY,
-        scale,
-        delay: item.delay,
-        swayPhase: Math.random() * Math.PI * 2,
-        dissolved: false
-      });
-    }
+    lily = {
+      rootX: W * 0.5 + (Math.random() - 0.5) * 14,
+      rootY: H * 1.04,
+      x: flowerX,
+      y: flowerY,
+      scale: scale,
+      swayPhase: Math.random() * Math.PI * 2,
+      dissolved: false
+    };
   }
 
   let lastT = performance.now();
@@ -332,72 +364,74 @@
     lastT = t;
     const elapsed = t - sceneStart;
 
-    // --- Фон: глубокий чёрно-бордовый с мягким свечением ---
-    ctx.fillStyle = '#060000';
+    // Фон
+    ctx.fillStyle = '#020000';
     ctx.fillRect(0, 0, W, H);
 
+    // Едва заметное тёплое пятно в центре
     const bg = ctx.createRadialGradient(
-      W * 0.48, H * 0.44, 0,
-      W * 0.48, H * 0.44, Math.max(W, H) * 0.65
+      W * 0.5, H * 0.38, 0,
+      W * 0.5, H * 0.38, Math.max(W, H) * 0.58
     );
-    bg.addColorStop(0, 'rgba(65, 2, 10, 0.65)');
-    bg.addColorStop(0.55, 'rgba(25, 0, 4, 0.4)');
+    bg.addColorStop(0, 'rgba(40, 0, 6, 0.55)');
     bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // --- Лилия и её стебель ---
-    for (const l of lilies) {
-      const le = elapsed - l.delay;
-      if (le < 0) continue;
+    if (lily) {
+      // Тайминги:
+      // 0..1100 мс      — растёт стебель
+      // 700..2800 мс    — бутон распускается
+      // 2800..4400 мс   — держится раскрытым
+      // 4400..6000 мс   — распадается в пепел
+      // 6800 мс         — перезапуск
+      const growT = Math.min(1, elapsed / 1100);
+      const growE = 1 - Math.pow(1 - growT, 3);
 
-      // 0..1300 мс — растёт стебель и распускается цветок
-      // 1300..2900 мс — держится раскрытым
-      // 2900..4300 мс — распадается в пепел
-      const grow = Math.min(1, le / 900);
-      const growE = 1 - Math.pow(1 - grow, 3);
-
-      const bloomT = Math.min(1, Math.max(0, (le - 250) / 1150));
+      const bloomT = Math.min(1, Math.max(0, (elapsed - 700) / 2100));
+      // Плавное ease-out раскрытие
       const bloomE = 1 - Math.pow(1 - bloomT, 3);
 
-      const sway = Math.sin(t * 0.0014 + l.swayPhase) * (0.4 + 0.6 * bloomE);
+      const sway = Math.sin(t * 0.0013 + lily.swayPhase) * (0.25 + 0.75 * bloomE);
 
-      // Позиция верхушки стебля с учётом роста
-      const curTopX = l.rootX + (l.x - l.rootX) * growE;
-      const curTopY = l.rootY + (l.y - l.rootY) * growE;
+      const curTopX = lily.rootX + (lily.x - lily.rootX) * growE;
+      const curTopY = lily.rootY + (lily.y - lily.rootY) * growE;
 
-      let alpha = 1;
-      let dissolving = false;
+      let flowerAlpha = 1;
+      let stemAlpha = 1;
 
-      if (le > 2900) {
-        dissolving = true;
-        const disT = Math.min(1, (le - 2900) / 1400);
-        alpha = 1 - disT;
+      if (elapsed > 4400) {
+        const disT = Math.min(1, (elapsed - 4400) / 1600);
+        flowerAlpha = 1 - disT;
+        stemAlpha = Math.max(0, 1 - disT * 1.15);
 
-        // Сыпем пепел из области цветка
-        if (!l.dissolved && Math.random() < 0.85) {
-          spawnAshFromLily(curTopX, curTopY, l.scale);
+        if (!lily.dissolved && Math.random() < 0.95) {
+          spawnAsh(curTopX, curTopY, lily.scale);
         }
-
-        // Стебель увядает/исчезает
-        drawStem(l.rootX, l.rootY, curTopX, curTopY, growE, sway, Math.max(0, alpha * 0.7));
-
-        if (disT >= 1) l.dissolved = true;
-      } else {
-        drawStem(l.rootX, l.rootY, curTopX, curTopY, growE, sway, 0.95);
+        if (disT >= 1) lily.dissolved = true;
       }
 
-      if (alpha > 0.005) {
-        // Цветок появляется чуть позже начала роста стебля
-        const flowerAlpha = Math.min(1, le / 450) * alpha;
-        drawSpiderLily(curTopX, curTopY, l.scale, bloomE, flowerAlpha, sway);
+      // Стебель
+      drawStem(lily.rootX, lily.rootY, curTopX, curTopY, growE, sway, stemAlpha * 0.95);
+
+      // Сам цветок
+      if (flowerAlpha > 0.005 && elapsed > 550) {
+        const flowerIn = Math.min(1, (elapsed - 550) / 500);
+        drawSpiderLily(
+          curTopX,
+          curTopY,
+          lily.scale,
+          bloomE,
+          flowerAlpha * flowerIn,
+          sway,
+          t
+        );
       }
     }
 
     updateAndDrawParticles(dt);
 
-    // --- Цикл ---
-    if (elapsed > 7800) initScene();
+    if (elapsed > 7000) initScene();
 
     requestAnimationFrame(loop);
   }
