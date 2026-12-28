@@ -168,7 +168,6 @@
 
   function buildVariant(inst) {
     const rnd = mulberry32(inst.id * 1337 + 77);
-    // Порог снижен с 0.8 до 0.75, чтобы уменьшенный главный цветок (0.79) остался "героем"
     const isHero = inst.scale > 0.75;
     const isLarge = inst.scale > 0.55;
 
@@ -228,23 +227,24 @@
     };
   }
 
-  // ---------- Композиция поля (по референсу) ----------
-  // Все цветы опущены на ~0.05 экрана вниз; третий (id 2) уходит за левый край;
-  // последний (id 5) — правее и чуть меньше.
+  // ---------- Композиция поля ----------
+  // Порядок появления задаётся bloomDelay: 1 → 3 → 2 → 0 → 4 → 5.
+  // Все цветы, кроме id 0, опущены на +0.03 экрана вниз.
+  // Порядок сгорания остался по depth (id 0 → 1 → 2 → 3 → 4 → 5).
   const FLOWER_INSTANCES = [
-    // дальние маленькие — сгорают первыми; наклоны заметно разные
-    { id: 0, x: 0.23,  y: 0.935, scale: 0.31, depth: 0.05, alpha: 0.86, rot: -0.20, phase: 0.5, bloomDelay: 60,  bloomDur: 1450, segs: 10, shadow: 0 },
-    { id: 1, x: 0.45,  y: 0.855, scale: 0.36, depth: 0.15, alpha: 0.88, rot:  0.24, phase: 1.7, bloomDelay: 200, bloomDur: 1500, segs: 12, shadow: 0 },
+    // дальние маленькие (id 0, 1)
+    { id: 0, x: 0.23,  y: 0.935, scale: 0.31, depth: 0.05, alpha: 0.86, rot: -0.20, phase: 0.5, bloomDelay: 510, bloomDur: 1450, segs: 10, shadow: 0 },
+    { id: 1, x: 0.45,  y: 0.885, scale: 0.36, depth: 0.15, alpha: 0.88, rot:  0.24, phase: 1.7, bloomDelay: 60,  bloomDur: 1500, segs: 12, shadow: 0 },
 
-    // левая группа: третий (id 2) теперь заходит за левый край
-    { id: 2, x: -0.005, y: 0.685, scale: 0.43, depth: 0.30, alpha: 0.90, rot: -0.30, phase: 2.6, bloomDelay: 360, bloomDur: 1550, segs: 12, shadow: 0 },
-    { id: 3, x: 0.185, y: 0.700, scale: 0.45, depth: 0.42, alpha: 0.92, rot:  0.18, phase: 3.9, bloomDelay: 500, bloomDur: 1650, segs: 14, shadow: 1.5 },
+    // левая группа (id 2, 3)
+    { id: 2, x: -0.005, y: 0.715, scale: 0.43, depth: 0.30, alpha: 0.90, rot: -0.30, phase: 2.6, bloomDelay: 360, bloomDur: 1550, segs: 12, shadow: 0 },
+    { id: 3, x: 0.185, y: 0.730, scale: 0.45, depth: 0.42, alpha: 0.92, rot:  0.18, phase: 3.9, bloomDelay: 210, bloomDur: 1650, segs: 14, shadow: 1.5 },
 
-    // крупный справа (предпоследний)
-    { id: 4, x: 0.79,  y: 0.730, scale: 0.66, depth: 0.76, alpha: 0.97, rot: -0.17, phase: 5.1, bloomDelay: 650, bloomDur: 1800, segs: 18, shadow: 4.5 },
+    // крупный справа (id 4)
+    { id: 4, x: 0.79,  y: 0.760, scale: 0.66, depth: 0.76, alpha: 0.97, rot: -0.17, phase: 5.1, bloomDelay: 660, bloomDur: 1800, segs: 18, shadow: 4.5 },
 
-    // главный герой — правее центра и чуть меньше, сгорает последним
-    { id: 5, x: 0.650, y: 0.425, scale: 0.79, depth: 1.00, alpha: 1.00, rot:  0.11, phase: 0.9, bloomDelay: 800, bloomDur: 1950, segs: 22, shadow: 7 }
+    // главный герой (id 5)
+    { id: 5, x: 0.650, y: 0.455, scale: 0.79, depth: 1.00, alpha: 1.00, rot:  0.11, phase: 0.9, bloomDelay: 810, bloomDur: 1950, segs: 22, shadow: 7 }
   ];
   FLOWER_INSTANCES.sort((a, b) => a.depth - b.depth);
   FLOWER_INSTANCES.forEach((inst, idx) => {
@@ -253,7 +253,6 @@
   });
 
   // ---------- Тайминги горения ----------
-  // Каскад внахлёст ускорен: шаг 633 мс при длительности 1900 мс
   const BURN_SEQ_START = 3000;
   const BURN_STEP = 633;
   const BURN_DURATION = 1900;
@@ -350,7 +349,6 @@
     for (let i = maxSeg; i >= 0; i--) ctx.lineTo(rightPts[i].x, rightPts[i].y);
     ctx.closePath();
 
-    // Красная палитра — всегда, независимо от горения
     const grad = ctx.createLinearGradient(p0.x, p0.y, p3.x, p3.y);
     grad.addColorStop(0.00, '#360004');
     grad.addColorStop(0.22, '#90000e');
@@ -403,7 +401,6 @@
     ctx.lineWidth = 3.2 * widthFactor;
     ctx.stroke();
 
-    // Огненная кромка горения
     if (burnProgress > 0.02 && maxSeg >= 1 && maxSeg < SEGS) {
       const eL = leftPts[maxSeg];
       const eR = rightPts[maxSeg];
@@ -674,7 +671,6 @@
       drawRibbonPetal(def, bloomE, waveTime, alpha, inst.segs, inst.shadow, sampleCollector, burnProgress);
     }
 
-    // Красная сердцевина
     if (bloomE > 0.05 && burnProgress < 0.8) {
       const coreFade = 1 - burnProgress / 0.8;
       ctx.save();
@@ -692,7 +688,6 @@
 
     ctx.restore();
 
-    // Спавн искр из мировых координат
     if (sampleCollector && sampleCollector.length > 0 && burnProgress < 0.985) {
       const cr = Math.cos(rot), sr = Math.sin(rot);
       const picks = Math.min(sampleCollector.length, 8);
@@ -734,7 +729,6 @@
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
-    // Фоновое бордовое зарево
     const bg = ctx.createRadialGradient(
       W * 0.5, H * 0.42, Math.min(W, H) * 0.03,
       W * 0.5, H * 0.52, Math.max(W, H) * 0.78
